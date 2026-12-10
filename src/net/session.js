@@ -15,6 +15,7 @@ const SILENT_TICKS = Math.round(SILENT_S / TICK);
 const FUTURE = 30;      // the host keeps a player's inputs at most this many ticks ahead of its own
 const TARGET = 3;       // a player's newest input should reach the host this many ticks before it is due
 const MAX_AHEAD = 45;   // a player stops playing ahead this far past the host's last word
+const RESET = 12;       // ticks off target beyond which a player sets his clock outright instead of easing it
 const EASE = 0.86;      // share of a correction still on screen one tick later
 const JUMP = 3;         // metres: a correction larger than this is shown at once
 const EVENTS_PER_SNAP = 40;
@@ -156,13 +157,14 @@ export function createClient(transport, cfg) {
     base = m.t;
     let hard = true;
     if (first || status === 'waiting' || tick <= base) tick = base + Math.round(lead);   // I have no clock, or mine stopped
-    else if (Math.abs(err) > 30) { tick = Math.max(base + 1, tick + err); lead = tick - base; }   // my clock is far off: set it
+    else if (Math.abs(err) > RESET) tick = Math.min(base + MAX_AHEAD - 4, Math.max(base + 1, tick + err));   // my clock is far off: set it, within reason
     else hard = false;
     if (hard) { frames.clear(); gen++; steer = 0; skew = 0; }
     else {
       // otherwise run a touch fast or slow until my inputs reach the host just before they are due
       steer = Math.abs(err) <= 1 ? 0 : Math.max(-0.1, Math.min(0.1, err * 0.02));
-      if (steady && Math.abs(err) <= 1) lead += (tick - base - lead) * 0.1;
+      // remember how far ahead works, for the next time my clock has to be set from nothing; only a settled reading counts
+      if (steady && Math.abs(err) <= 1) lead = Math.max(2, Math.min(30, lead + (tick - base - lead) * 0.1));
     }
     sim.controllers.forEach((c, i) => {
       if (i !== seat) inputs[i] = { mx: c.io.mx, mz: c.io.mz, shoot: c.io.shoot, pass: c.io.pass, trick: c.io.trick, hold: 0 };

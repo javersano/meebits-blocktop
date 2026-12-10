@@ -342,6 +342,13 @@ async function boot() {
   scene = createScene($('view'), lib, { low, models: { local, cdn: cfg.cdn || '' } });
   hud = createHud(hudEl); controls = createControls(stage); audio = createAudio();
   scene.onDribble = () => { if (session && !session.demo) audio.event({ type: 'dribble' }); };
+  let missTold = false;                                  // say it once: the stand-ins speak for themselves after that
+  scene.onMiss = (token) => {
+    if (missTold) return;
+    missTold = true;
+    $('boot-msg').textContent = `Meebit ${token}'s model could not be loaded, so a block stand-in is playing in its place.`;
+    if (session && !session.demo) hud.note('A MEEBIT COULD NOT LOAD');
+  };
   for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => audio.unlock(), { passive: true });
   wireMenus(); layout();
   window.addEventListener('resize', layout);

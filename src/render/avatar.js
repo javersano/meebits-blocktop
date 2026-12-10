@@ -62,45 +62,45 @@ const MAPS = { map: 'base', emissiveMap: 'base', alphaMap: 'base', roughnessMap:
 
 /** Cut every texture on `model` down to its detail level, before any of them reaches the graphics card. */
 async function shrink(model, detail) {
-  const done = new Map(), jobs = [];
+  const pictures = new Map();                                  // each picture once, with every texture that shows it
   model.traverse((o) => {
     if (!o.isMesh) return;
     for (const m of [].concat(o.material)) {
       for (const [slot, kind] of Object.entries(MAPS)) {
         const t = m[slot];
-        if (t && t.image && !jobs.some((j) => j.t === t)) jobs.push({ t, max: detail[kind] });
+        if (!t || !t.image) continue;
+        const p = pictures.get(t.source) || { max: 0, textures: new Set() };
+        p.max = Math.max(p.max, detail[kind]); p.textures.add(t);
+        pictures.set(t.source, p);
       }
     }
   });
-  for (const { t, max } of jobs) {
-    const img = t.image, bitmap = typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap;
+  for (const [source, { max, textures }] of pictures) {
+    const img = source.data, bitmap = typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap;
     // browsers the loader gives plain images to (older Safari) keep a canvas per texture, and cap how much canvas a page may hold
     const side = bitmap ? max : Math.min(max, LEGACY_MAX);
     const k = side / Math.max(img.width, img.height);
     if (!(k < 1)) continue;
-    let small = done.get(t.source);
-    if (!small) {
-      const c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
-      const g = c.getContext('2d');
-      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-      g.drawImage(img, 0, 0, c.width, c.height);
-      let data = c;
-      if (bitmap) {
-        try {
-          data = await createImageBitmap(c, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-          c.width = c.height = 0;
-        } catch { data = c; }
-        img.close();                                             // let the full-size picture go now, not at the next clean-up
-      }
-      done.set(t.source, small = new Source(data));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, c.width, c.height);
+    let data = c;
+    if (bitmap) {
+      try {
+        data = await createImageBitmap(c, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+        c.width = c.height = 0;
+      } catch { data = c; }
+      img.close();                                             // let the full-size picture go now, not at the next clean-up
     }
-    t.source = small;
-    t.needsUpdate = true;
+    const small = new Source(data);
+    for (const t of textures) { t.source = small; t.needsUpdate = true; }
   }
 }
 
 // Decoding a model holds its full-size pictures for a moment: only a few at once, first asked first served.
+// Fetching is never queued, so one slow download does not hold up the rest.
 let limit = 4, active = 0;
 const waiting = [];
 export function setLoadLimit(n) { limit = Math.max(1, n | 0); }
@@ -109,6 +109,19 @@ function slot() {
     const run = () => { active++; go(() => { active--; const next = waiting.shift(); if (next) next(); }); };
     if (active < limit) run(); else waiting.push(run);
   });
+}
+const within = (ms, promise) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error('timed out')), ms))]);
+
+/** A model file's bytes, or an error that says why not: refused, not found, or too slow. */
+async function fetchModel(url) {
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { signal: stop.signal });
+    if (!res.ok) throw new Error(`the server answered ${res.status}`);
+    return await res.arrayBuffer();
+  } catch (e) {
+    throw new Error(stop.signal.aborted ? 'timed out' : e.message || String(e));
+  } finally { clearTimeout(timer); }
 }
 
 /**
@@ -134,32 +147,29 @@ export function createAvatar({ token, team, detail = detailFor() }) {
     apply(pose) { bound.apply(pose); },
     /** Try each url in turn; true once a model is in place. A failure leaves the stand-in playing. */
     async loadModel(urls) {
-      const release = await slot();
-      try {
-        for (const url of urls) {
-          try {
-            const gltf = await Promise.race([
-              loaderFor(detail).loadAsync(url),
-              new Promise((_, no) => setTimeout(() => no(new Error('timed out')), TIMEOUT_MS)),
-            ]);
-            const model = gltf.scene, stage = new Group();
-            stage.add(model);
-            const next = bindRig(stage, (n) => model.getObjectByName(n));      // throws if it is not a Meebit rig
-            await shrink(model, detail);
-            model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-            body.remove(visual);
-            body.add(model);
-            visual = model; bound = next;
-            av.rig = next.rig; av.isModel = true;
-            fit();
-            av.version++;                     // tells the animator to rebuild against the new rig
-            return true;
-          } catch (e) {
-            av.error = `${url}: ${e.message || e}`;
-          }
-        }
-        return false;
-      } finally { release(); }
+      for (const url of urls) {
+        let release = null;
+        try {
+          const data = await fetchModel(url);
+          release = await slot();
+          const gltf = await within(TIMEOUT_MS, loaderFor(detail).parseAsync(data, ''));
+          const model = gltf.scene, stage = new Group();
+          stage.add(model);
+          const next = bindRig(stage, (n) => model.getObjectByName(n));      // throws if it is not a Meebit rig
+          await shrink(model, detail);
+          model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+          body.remove(visual);
+          body.add(model);
+          visual = model; bound = next;
+          av.rig = next.rig; av.isModel = true;
+          fit();
+          av.version++;                     // tells the animator to rebuild against the new rig
+          return true;
+        } catch (e) {
+          av.error = `${url}: ${e.message || e}`;
+        } finally { if (release) release(); }
+      }
+      return false;
     },
   };
   function fit() { av.scale = HEAD_JOINT / av.rig.headH; body.scale.setScalar(av.scale); }

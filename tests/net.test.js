@@ -261,3 +261,20 @@ test('junk from a stranger does not stop the host', () => {
   assert.equal(host.game.tick, t + 60);
   assert.ok(host.game.players.every((p) => Number.isFinite(p.x) && Number.isFinite(p.z)));
 });
+
+test('a wild timing report from the host cannot send him off replaying thousands of ticks', () => {
+  const { net, host, client, run } = table({ loss: 0 });
+  run(2);
+  let last = null;
+  net.tap((to, msg) => { if (to === 'c1' && msg.k === 's') last = structuredClone(msg); });
+  run(0.2);
+  for (const m of [-100000, 100000]) {
+    net.inject('c1', { ...structuredClone(last), t: last.t + 3, m });
+    client.advance(inp());
+    assert.ok(client.tick - client.base >= 1 && client.tick - client.base <= 50, `with a report of ${m} he is ${client.tick - client.base} ticks ahead of the host's word`);
+    last = { ...last, t: last.t + 3 };
+  }
+  run(3);
+  assert.equal(client.status, 'ok');
+  assert.ok(client.tick - host.game.tick < 14 && client.tick > host.game.tick, 'and he settles back to a few ticks ahead');
+});

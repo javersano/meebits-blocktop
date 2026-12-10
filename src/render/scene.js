@@ -47,7 +47,7 @@ export function createScene(canvas, lib, { low = false, models = {} } = {}) {
   const marker = new Mesh(new ConeGeometry(0.17, 0.3, 4), new MeshBasicMaterial({ color: PAL.line }));
   marker.rotation.x = Math.PI; scene.add(marker);
 
-  let actors = [], time = 0, shake = 0, punch = 0, hype = 0, loaded = 0, ballMode = '', onDribble = null;
+  let actors = [], time = 0, shake = 0, punch = 0, hype = 0, loaded = 0, ballMode = '', onDribble = null, onMiss = null;
   const carry = new Vector3(), ballAt = new Vector3();
   const focus = new Vector3(0, 1.5, 0), want = new Vector3(), fxNet = [0, 0], fxRim = [0, 0];
 
@@ -63,7 +63,7 @@ export function createScene(canvas, lib, { low = false, models = {} } = {}) {
       scene.add(av.root, ring);
       const actor = { av, ring, anim: new Animator(av.rig, lib, av.scale), ver: 0 };
       const urls = modelUrls(token, models);
-      if (urls.length) av.loadModel(urls).then((ok) => { if (ok) loaded++; });
+      if (urls.length) av.loadModel(urls).then((ok) => { if (ok) loaded++; else if (onMiss) onMiss(token); });
       return actor;
     });
   }
@@ -168,6 +168,8 @@ export function createScene(canvas, lib, { low = false, models = {} } = {}) {
   return {
     setPlayers, update, resize, react, textureMB, fillCrowd: crowd.fill,
     set onDribble(fn) { onDribble = fn; },
+    /** fn(token): a player's model could not be had, and his stand-in plays on. */
+    set onMiss(fn) { onMiss = fn; },
     get actors() { return actors; }, get avatars() { return actors.length; }, get modelsLoaded() { return loaded; },
     get crowdLoaded() { return crowd.loaded; }, get crowdSize() { return crowd.size; },
     renderer, camera, scene,
