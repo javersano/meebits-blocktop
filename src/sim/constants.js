@@ -25,7 +25,7 @@ export const P = {
   ACCEL: 34, TURN: 13,
   G: 20,                // gravity on players: snappy, hang-time jumps
   JUMP_VY: 6.6,         // rebound and block jump: about 1.1 m
-  REACH: 2.3,           // standing hand height
+  REACH: 1.9,           // standing hand height, arm straight up: a Meebit's arms are short
   TURBO_DRAIN: 0.3, TURBO_REGEN: 0.22,
   TAP: 0.18,            // TRICK released sooner than this is a trick; held longer is turbo
 };
@@ -37,10 +37,10 @@ export const SHOT = {
   WINDOW: 0.22,         // release this far off and quality is zero
   GREEN: 0.045,         // within this of perfect is a "perfect" release
   MIN: 0.12, MAX: 0.56,
-  RELEASE_H: 2.25, RELEASE_FWD: 0.25,
+  RELEASE_H: 2.0, RELEASE_FWD: 0.25,
   BLOCK_WINDOW: 0.3,    // seconds after release in which a shot can be blocked
 };
-export const DUNK = { RANGE: 4.0, MIN: 0.9, HEIGHT: 0.95, HANG: 0.32, STUFF: 0.45 };
+export const DUNK = { RANGE: 4.0, MIN: 0.9, HEIGHT: 1.3, HANG: 0.32, STUFF: 0.45 };   // HEIGHT lifts the hand to the rim
 export const LAYUP = { RANGE: 3.2, T: 0.62, RELEASE: 0.42, CHANCE: 0.9 };
 export const PASS = { SPEED: 15, RELEASE: 0.07, T: 0.2, CATCH_R: 1.6, PICK_R: 0.5, REACH_R: 1.0 };
 export const STEAL = { T: 0.42, FROM: 0.07, TO: 0.22, RANGE: 1.25, BASE: 0.16 };

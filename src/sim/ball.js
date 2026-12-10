@@ -60,7 +60,7 @@ function tryBlock(g) {
   const b = g.ball;
   for (const d of g.players) {
     if (d.team === b.lastTeam || d.st !== 'block' || d.y < 0.2) continue;
-    if (Math.hypot(d.x - b.x, d.z - b.z) > 0.8 || b.y < d.y + 1.4 || b.y > d.y + 2.75) continue;
+    if (Math.hypot(d.x - b.x, d.z - b.z) > 0.8 || b.y < d.y + P.REACH - 0.7 || b.y > d.y + P.REACH + 0.35) continue;
     emit(g, 'block', { by: d.id, on: b.shooter });
     addHeat(g, d.team, HEAT.BLOCK);
     const rim = rimOf(b.lastTeam), ax = b.x - rim.x, az = b.z - rim.z, al = Math.hypot(ax, az) || 1;
@@ -109,7 +109,7 @@ function flyPass(g, dt) {
       const reaching = o.st === 'steal' && o.t >= STEAL.FROM && o.t <= STEAL.TO + 0.1;
       if (!(o.st === 'free' || o.st === 'block' || reaching)) continue;
       if (b.t < 0.06 && !reaching) continue;
-      if (Math.hypot(o.x - b.x, o.z - b.z) >= (reaching ? PASS.REACH_R : PASS.PICK_R) || b.y > o.y + 2.3) continue;
+      if (Math.hypot(o.x - b.x, o.z - b.z) >= (reaching ? PASS.REACH_R : PASS.PICK_R) || b.y > o.y + P.REACH + 0.2) continue;
       emit(g, 'steal', { by: o.id, from: b.from, pick: true });
       addHeat(g, o.team, HEAT.STEAL);
       giveBall(g, o);
@@ -176,7 +176,7 @@ function pickUp(g) {
   for (const p of g.players) {
     const air = p.st === 'block';
     if (!(p.st === 'free' || air)) continue;
-    if (b.y > (air ? p.y + 2.6 : 1.9) || b.y < p.y - 0.2) continue;
+    if (b.y > (air ? p.y + P.REACH + 0.3 : P.REACH - 0.2) || b.y < p.y - 0.2) continue;
     const d = Math.hypot(p.x - b.x, p.z - b.z);
     if (d < (air ? 0.8 : 0.6) && d < bd) { bd = d; best = p; }
   }

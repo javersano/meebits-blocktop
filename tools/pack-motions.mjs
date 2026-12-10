@@ -17,7 +17,7 @@ const outDir = path.resolve(here, '../public/assets');
 
 // name -> keep every Nth frame. Locomotion stays at 30 fps; one-shots are halved.
 const CLIPS = {
-  idle5: 1, walk4: 1, run3: 1, run2: 1, run1: 1,
+  idle3: 2, idle5: 1, walk4: 1, run3: 1, run2: 1, run1: 1,
   greet1: 2, greet2: 2, greet3: 2, greet4: 2, present1: 2,
 };
 export const STRIDE = BONES.length * 4 + 3;

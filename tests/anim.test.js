@@ -78,7 +78,7 @@ test('every sampled turn is a unit quaternion', () => {
 test('looping clips wrap without a seam', () => {
   const L = lib();
   const a = newPose(), b = newPose();
-  for (const name of ['idle5', 'walk4', 'run1', 'run2', 'run3']) {
+  for (const name of ['idle3', 'idle5', 'walk4', 'run1', 'run2', 'run3']) {
     const { duration } = clipInfo(L, name, 'male');
     sampleClip(L, name, 'male', 0.123, a);
     sampleClip(L, name, 'male', 0.123 + duration * 3, b);
@@ -91,7 +91,7 @@ test('in the idle the arms hang down and the Meebit stands upright (axes convert
   const rig = makeRig(STANDIN_REST);
   const pose = newPose();
   const out = new Float32Array(75);
-  sampleClip(L, 'idle5', 'male', 0.5, pose);
+  sampleClip(L, 'idle3', 'male', 0.5, pose);
   fk(rig, pose, out);
   for (const side of ['l', 'r']) {
     assert.ok(vec(out, B[`hand_${side}`])[1] < vec(out, B[`upperarm_${side}`])[1] - 0.25, `hand_${side} hangs below its shoulder`);
@@ -115,6 +115,6 @@ test('in the run the feet swing fore and aft along Z, the way the Meebit faces',
     zMin = Math.min(zMin, f[2]); zMax = Math.max(zMax, f[2]);
     xSpread = Math.max(xSpread, Math.abs(f[0] - rig.rest[B.foot_l * 3]));
   }
-  assert.ok(zMax - zMin > 0.5, `stride along Z is ${zMax - zMin}`);
+  assert.ok(zMax - zMin > 0.4, `stride along Z is ${zMax - zMin}`);
   assert.ok(xSpread < 0.25, `sideways drift is ${xSpread}`);
 });

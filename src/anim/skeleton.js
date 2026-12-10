@@ -33,14 +33,13 @@ export function bodyTypeFromArm(len) {
 }
 
 const half = {
-  clavicle: [0.03, 1.25, 0], upperarm: [0.19, 1.25, 0], lowerarm: [0.375, 1.25, 0], hand: [0.56, 1.25, 0],
-  thigh: [0.1, 0.9, 0], calf: [0.1, 0.48, 0], foot: [0.1, 0.08, 0], ball: [0.1, 0.02, 0.13],
+  clavicle: [0.125, 1.126, 0], upperarm: [0.23, 1.126, 0], lowerarm: [0.415, 1.126, 0], hand: [0.6, 1.126, 0],
+  thigh: [0.125, 0.585, 0], calf: [0.125, 0.3, 0], foot: [0.125, 0.1, 0], ball: [0.125, 0, 0.1],
 };
-/** T-pose joint positions of the block stand-in, sized like a male Meebit. Metres. */
+/** T-pose joint positions of the block stand-in: a male Meebit's own, as its model ships. Metres. */
 export const STANDIN_REST = {
-  // A Meebit has no neck to speak of: the cube head sits on the shoulders.
-  pelvis: [0, 0.92, 0], spine_01: [0, 0.95, 0], spine_02: [0, 1.0, 0], spine_03: [0, 1.08, 0],
-  spine_04: [0, 1.16, 0], spine_05: [0, 1.22, 0], neck_01: [0, 1.27, 0], neck_02: [0, 1.28, 0], head: [0, 1.29, 0],
+  pelvis: [0, 0.498, 0], spine_01: [0, 0.652, 0], spine_02: [0, 0.734, 0], spine_03: [0, 0.789, 0],
+  spine_04: [0, 0.849, 0], spine_05: [0, 0.961, 0], neck_01: [0, 1.15, 0], neck_02: [0, 1.175, 0], head: [0, 1.2, 0],
   ...Object.fromEntries(Object.entries(half).flatMap(([n, [x, y, z]]) => [[`${n}_l`, [x, y, z]], [`${n}_r`, [-x, y, z]]])),
 };
 

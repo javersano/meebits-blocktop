@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Meebits Blocktop</title>
+<meta name="claude:search" content="Meebits Blocktop is a 3D street basketball game played 3 on 3 on a full caged court, with Meebits as the players. You move with a stick and three buttons to shoot, pass, steal, dunk and do trick moves that fill a Heat Check meter, first to 21. It looks like a golden-hour city blacktop with voxel characters; an arcade hoops game in the spirit of street ball classics.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ff5a36'/%3E%3Crect x='3' y='5' width='3' height='5' fill='%2314161d'/%3E%3Crect x='10' y='5' width='3' height='5' fill='%2314161d'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Bungee&display=swap" rel="stylesheet">
+<style>
+/* One visual world: a blacktop at golden hour. The 3D court fills the screen; chrome sits on its edges in slanted slabs. */
+:root {
+  color-scheme: dark;
+  --asphalt: #14161d; --ink: #0b0c11; --chalk: #f6f1e7; --dim: #a9adba;
+  --home: #ff5a36; --away: #2f7bff; --heat: #ffd23f; --court: #1c6674;
+  --display: "Bungee", "Arial Black", Impact, sans-serif;
+  --ui: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --edge: max(14px, env(safe-area-inset-left)); --edge-r: max(14px, env(safe-area-inset-right));
+  --top: max(8px, env(safe-area-inset-top)); --bottom: max(12px, env(safe-area-inset-bottom));
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#stage.turned { --edge: max(14px, env(safe-area-inset-top)); --edge-r: max(14px, env(safe-area-inset-bottom)); --top: max(8px, env(safe-area-inset-right)); --bottom: max(12px, env(safe-area-inset-left)); }
+html, body { height: 100%; margin: 0; background: var(--ink); color: var(--chalk); font-family: var(--ui); overflow: hidden; overscroll-behavior: none; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+#stage { position: fixed; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; background: var(--asphalt); }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--heat); outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+/* scoreboard */
+.board { position: absolute; top: var(--top); left: 50%; transform: translateX(-50%); display: flex; align-items: stretch; gap: 4px; font-variant-numeric: tabular-nums; filter: drop-shadow(0 4px 0 rgba(0,0,0,.45)); pointer-events: none; }
+.board > div { transform: skewX(-12deg); background: var(--ink); padding: 3px 14px 5px; min-width: 92px; display: flex; flex-direction: column; }
+.board > div > * { transform: skewX(12deg); }
+.team { border-bottom: 4px solid var(--home); }
+.team.away { border-color: var(--away); align-items: flex-end; }
+.team .who { font-weight: 600; font-size: 12px; letter-spacing: .14em; color: var(--dim); }
+.team .pts { font-family: var(--display); font-size: 30px; line-height: 1; }
+.heat { display: block; width: 76px; height: 5px; margin-top: 4px; background: #2a2d38; overflow: hidden; }
+.heat b { display: block; height: 100%; width: 0; background: var(--heat); transition: width .2s; }
+.team.hot .heat b { animation: flare .35s steps(2) infinite; }
+.team.hot .pts { color: var(--heat); }
+.clock { align-items: center; justify-content: center; min-width: 64px !important; }
+.clock span { font-family: var(--display); font-size: 22px; line-height: 1; }
+.clock small { font-weight: 600; font-size: 11px; letter-spacing: .12em; color: var(--dim); }
+.clock.low span { color: var(--home); }
+@keyframes flare { 50% { background: #fff; } }
+
+/* calls: the big word in the middle, the small ones stacking at the left */
+#banner { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-family: var(--display); font-size: clamp(30px, calc(var(--u, 1vh) * 9), 76px); line-height: 1; color: var(--chalk); text-shadow: 0 5px 0 var(--ink), 0 0 26px rgba(0,0,0,.5); pointer-events: none; opacity: 0; }
+#banner.go { animation: call 1.25s cubic-bezier(.2,1.4,.3,1) both; }
+#banner.home { color: var(--home); } #banner.away { color: var(--away); } #banner.hot { color: var(--heat); }
+@keyframes call { 0% { opacity: 0; transform: scale(.4) rotate(-6deg); } 14% { opacity: 1; transform: scale(1.08) rotate(-3deg); } 22%, 72% { opacity: 1; transform: scale(1) rotate(-3deg); } 100% { opacity: 0; transform: scale(1.04) translateY(-18px) rotate(-3deg); } }
+#feed { position: absolute; left: var(--edge); top: 30%; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+#feed div { align-self: flex-start; font-weight: 700; font-size: 17px; letter-spacing: .06em; background: var(--ink); padding: 2px 10px 3px; border-left: 5px solid var(--heat); animation: tick 1.5s ease-out both; }
+@keyframes tick { 0% { opacity: 0; transform: translateX(-16px); } 10%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+/* my meters */
+#meter { position: absolute; left: 50%; bottom: calc(var(--bottom) + 46px); width: min(42%, 300px); height: 16px; transform: translateX(-50%) skewX(-12deg); background: var(--ink); border: 3px solid var(--ink); opacity: 0; transition: opacity .1s; pointer-events: none; }
+#meter.on { opacity: 1; }
+#meter i { position: absolute; top: 0; bottom: 0; background: #37d67a; }
+#meter b { position: absolute; top: -5px; bottom: -5px; width: 5px; margin-left: -2px; background: var(--chalk); }
+#turbo { position: absolute; left: 50%; bottom: var(--bottom); width: min(30%, 200px); height: 8px; transform: translateX(-50%) skewX(-12deg); background: #2a2d38; border: 2px solid var(--ink); pointer-events: none; }
+#turbo b { display: block; height: 100%; background: var(--chalk); }
+#turbo::after { content: "TURBO"; position: absolute; left: 0; top: -17px; font-weight: 700; font-size: 11px; letter-spacing: .16em; color: var(--dim); transform: skewX(12deg); }
+
+/* touch pad */
+#pad { position: absolute; inset: 0; }
+.stick { position: absolute; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; border: 3px solid rgba(246,241,231,.35); background: rgba(11,12,17,.28); left: calc(var(--edge) + 76px); bottom: calc(var(--bottom) + 22px); top: auto; pointer-events: none; }
+.stick b { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; border-radius: 50%; background: var(--chalk); opacity: .9; }
+.btn { position: absolute; border-radius: 50%; border: 4px solid var(--ink); font-weight: 700; letter-spacing: .08em; line-height: 1; display: grid; place-items: center; padding: 0; touch-action: none; box-shadow: 0 5px 0 rgba(0,0,0,.5); }
+.btn.down { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0,0,0,.5); filter: brightness(1.2); }
+.btn small { display: block; font-size: 10px; letter-spacing: .1em; opacity: .75; font-weight: 600; margin-top: 2px; }
+#b-shoot { right: var(--edge-r); bottom: calc(var(--bottom) + 8px); width: 92px; height: 92px; background: var(--home); font-size: 19px; }
+#b-pass { right: calc(var(--edge-r) + 100px); bottom: var(--bottom); width: 76px; height: 76px; background: var(--chalk); color: var(--ink); font-size: 17px; }
+#b-trick { right: calc(var(--edge-r) + 56px); bottom: calc(var(--bottom) + 96px); width: 76px; height: 76px; background: var(--heat); color: var(--ink); font-size: 16px; }
+@media (hover: hover) and (pointer: fine) { .touch { display: none; } }
+#pause { position: absolute; right: var(--edge-r); top: var(--top); width: 44px; height: 44px; border: 0; background: var(--ink); font-family: var(--display); font-size: 16px; transform: skewX(-12deg); }
+#keys { position: absolute; left: var(--edge); bottom: var(--bottom); font-weight: 600; font-size: 14px; letter-spacing: .06em; color: var(--dim); background: rgba(11,12,17,.6); padding: 4px 10px; pointer-events: none; }
+@media (hover: none), (pointer: coarse) { #keys { display: none; } }
+
+/* menus: a slab down the left, the court still playing behind it */
+#menu { position: absolute; inset: 0; display: flex; background: linear-gradient(90deg, rgba(11,12,17,.94) 0, rgba(11,12,17,.8) 38%, rgba(11,12,17,0) 72%); }
+.panel { width: min(100%, 470px); padding: var(--top) 18px var(--bottom) calc(var(--edge) + 6px); display: flex; flex-direction: column; justify-content: center; gap: 12px; overflow-y: auto; }
+.title { font-family: var(--display); font-size: clamp(34px, calc(var(--u, 1vh) * 12), 64px); line-height: .92; margin: 0; text-shadow: 4px 4px 0 var(--home); text-wrap: balance; }
+.title small { display: block; font-family: var(--ui); font-weight: 600; font-size: 15px; letter-spacing: .22em; color: var(--heat); text-shadow: none; margin-bottom: 8px; }
+.panel h2 { font-family: var(--display); font-size: clamp(22px, calc(var(--u, 1vh) * 7), 34px); line-height: 1; margin: 0; }
+.panel p { margin: 0; font-size: 17px; line-height: 1.3; color: var(--dim); max-width: 44ch; }
+.panel p b { color: var(--chalk); font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.slab { border: 0; background: var(--chalk); color: var(--ink); font-weight: 700; font-size: 21px; letter-spacing: .08em; padding: 9px 22px 10px; transform: skewX(-12deg); box-shadow: 5px 5px 0 var(--ink); }
+.slab > span { display: block; transform: skewX(12deg); }
+.slab.go { background: var(--home); color: var(--chalk); }
+.slab.quiet { background: #2a2d38; color: var(--chalk); font-size: 17px; padding: 7px 16px 8px; }
+.slab[aria-pressed="true"] { background: var(--heat); color: var(--ink); }
+.slab:active { transform: skewX(-12deg) translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink); }
+.field { display: flex; flex-direction: column; gap: 2px; font-weight: 600; font-size: 13px; letter-spacing: .12em; color: var(--dim); }
+.field input { width: 104px; font: 700 22px var(--ui); letter-spacing: .04em; color: var(--chalk); background: var(--ink); border: 3px solid #3a3e4c; padding: 5px 8px; border-radius: 0; font-variant-numeric: tabular-nums; }
+.field input:focus { border-color: var(--heat); outline: 0; }
+.field input.bad { border-color: var(--home); }
+#squad-msg, #room-msg { min-height: 1.3em; color: var(--heat); }
+.final { font-family: var(--display); font-size: clamp(40px, calc(var(--u, 1vh) * 16), 84px); line-height: .9; font-variant-numeric: tabular-nums; }
+.final i { font-style: normal; color: var(--dim); }
+#turn { position: absolute; right: 10px; bottom: 10px; font-weight: 700; font-size: 13px; letter-spacing: .12em; background: var(--heat); color: var(--ink); padding: 4px 10px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view"></canvas>
+
+  <div id="hud" hidden>
+    <div class="board" aria-live="off">
+      <div class="team home" id="t0"><span class="who" id="n0">HOME</span><span class="pts" id="s0">0</span><i class="heat"><b id="h0"></b></i></div>
+      <div class="clock" id="clockbox"><span id="clock">20</span><small>TO 21</small></div>
+      <div class="team away" id="t1"><span class="who" id="n1">AWAY</span><span class="pts" id="s1">0</span><i class="heat"><b id="h1"></b></i></div>
+    </div>
+    <div id="banner"></div>
+    <div id="feed"></div>
+    <div id="meter"><i id="green"></i><b id="needle"></b></div>
+    <div id="turbo"><b id="turbo-fill"></b></div>
+    <div id="keys">WASD move · J shoot · K pass · L trick, hold for turbo · P pause</div>
+    <div id="pad">
+      <div class="stick touch" id="stick"><b id="knob"></b></div>
+      <button class="btn touch" id="b-trick" type="button"><span id="l-trick">TRICK<small>HOLD: TURBO</small></span></button>
+      <button class="btn touch" id="b-pass" type="button"><span id="l-pass">PASS</span></button>
+      <button class="btn touch" id="b-shoot" type="button"><span id="l-shoot">SHOOT</span></button>
+    </div>
+    <button id="pause" type="button" aria-label="Pause">II</button>
+  </div>
+
+  <div id="menu">
+    <section class="panel" id="p-title">
+      <h1 class="title"><small>3 ON 3 · FULL COURT · FIRST TO 21</small>MEEBITS BLOCKTOP</h1>
+      <p>Street ball with Meebits. Break ankles, fill the Heat Check meter, put it through the iron.</p>
+      <div class="row">
+        <button class="slab go" id="go-cpu" type="button"><span>PLAY</span></button>
+        <button class="slab" id="go-friends" type="button"><span>FRIENDS</span></button>
+        <button class="slab quiet" id="go-squad" type="button"><span>SQUAD</span></button>
+        <button class="slab quiet" id="go-how" type="button"><span>HOW TO PLAY</span></button>
+      </div>
+      <p id="boot-msg">Loading the court…</p>
+    </section>
+
+    <section class="panel" id="p-squad" hidden>
+      <h2>YOUR THREE</h2>
+      <p>Type any Meebit's token number, 1 to 20000.</p>
+      <div class="row">
+        <label class="field" for="tok0">STARTER<input id="tok0" inputmode="numeric" maxlength="5" autocomplete="off"></label>
+        <label class="field" for="tok1">WING<input id="tok1" inputmode="numeric" maxlength="5" autocomplete="off"></label>
+        <label class="field" for="tok2">WING<input id="tok2" inputmode="numeric" maxlength="5" autocomplete="off"></label>
+      </div>
+      <p id="squad-msg"></p>
+      <p>CPU level</p>
+      <div class="row" id="levels">
+        <button class="slab quiet" type="button" data-skill="0.35"><span>ROOKIE</span></button>
+        <button class="slab quiet" type="button" data-skill="0.6"><span>PRO</span></button>
+        <button class="slab quiet" type="button" data-skill="0.85"><span>ALL-STAR</span></button>
+      </div>
+      <div class="row">
+        <button class="slab go" id="squad-ok" type="button"><span>DONE</span></button>
+        <button class="slab quiet" id="squad-random" type="button"><span>SURPRISE ME</span></button>
+      </div>
+    </section>
+
+    <section class="panel" id="p-how" hidden>
+      <h2>HOW TO PLAY</h2>
+      <p><b>With the ball.</b> SHOOT: hold, let go at the top of the jump. PASS goes where the stick points. Tap TRICK with the stick toward the hoop to spin, away to step back, across to cross over. Hold it for turbo.</p>
+      <p><b>At the rim.</b> SHOOT with turbo held is a dunk. PASS with turbo held lobs an alley-oop.</p>
+      <p><b>Without it.</b> SHOOT jumps to block or rebound. PASS reaches for a steal. Reach at a trick and you lose your ankles.</p>
+      <p><b>Heat Check.</b> Tricks, steals, blocks and dunks fill your meter. When it is full, your next shot cannot miss and counts double.</p>
+      <div class="row"><button class="slab go" id="how-ok" type="button"><span>GOT IT</span></button></div>
+    </section>
+
+    <section class="panel" id="p-friends" hidden>
+      <h2>FRIENDS</h2>
+      <p id="room-msg"></p>
+      <div class="row">
+        <button class="slab go" id="room-host" type="button"><span>START A ROOM</span></button>
+      </div>
+      <div class="row">
+        <label class="field" for="room-code">ROOM CODE<input id="room-code" maxlength="5" autocomplete="off" autocapitalize="characters" style="width:120px"></label>
+        <button class="slab" id="room-join" type="button"><span>JOIN</span></button>
+      </div>
+      <div id="lobby" hidden>
+        <p>Room <b id="room-name"></b>. Send your friends this code, or the link.</p>
+        <div class="row"><button class="slab quiet" id="room-copy" type="button"><span>COPY LINK</span></button></div>
+        <p id="room-list"></p>
+        <div class="row"><button class="slab go" id="room-start" type="button"><span>TIP OFF</span></button></div>
+      </div>
+      <div class="row"><button class="slab quiet" id="friends-back" type="button"><span>BACK</span></button></div>
+    </section>
+
+    <section class="panel" id="p-over" hidden>
+      <h2 id="over-title">GAME</h2>
+      <div class="final"><span id="f0">21</span><i> · </i><span id="f1">0</span></div>
+      <div class="row">
+        <button class="slab go" id="again" type="button"><span>RUN IT BACK</span></button>
+        <button class="slab quiet" id="to-title" type="button"><span>MENU</span></button>
+      </div>
+    </section>
+
+    <section class="panel" id="p-pause" hidden>
+      <h2>PAUSED</h2>
+      <div class="row">
+        <button class="slab go" id="resume" type="button"><span>RESUME</span></button>
+        <button class="slab quiet" id="sound" type="button" aria-pressed="true"><span>SOUND</span></button>
+        <button class="slab quiet" id="quit" type="button"><span>QUIT</span></button>
+      </div>
+    </section>
+    <div id="turn" hidden>TURN YOUR PHONE SIDEWAYS</div>
+  </div>
+</div>
+<script>window.BLOCKTOP = { cdn: "%CDN%" };</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

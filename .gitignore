@@ -3,3 +3,5 @@ dist/
 .superpowers/
 public/assets/motions.*
 *.log
+public/models/*.glb
+public/models/index.json
