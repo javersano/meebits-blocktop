@@ -135,7 +135,7 @@ test('with Heat Check on, the next shot cannot miss, counts double and empties t
 
 test('the Heat meter fills from big plays and switches Heat Check on at 100', () => {
   const g = mk(); park(g, [0]); place(g, 0, 0, 0, EAST);
-  g.heat[0] = 97;
+  g.heat[0] = 98;
   step(g, [inp({ mz: 1, trick: 1 })]); step(g, [inp({ mz: 1 })]); // tap TRICK: a crossover
   run(g, 0.5);
   assert.equal(ev(g, 'trick').length, 1);
@@ -218,4 +218,12 @@ test('a lone human controls whoever has the ball, and on defense the man guardin
   run(g, 1);
   assert.equal(g.poss, 1);
   assert.equal(g.marks[controlled(g, 0)], 4);
+});
+
+test('a standing player is not shoved along by someone running into him', () => {
+  const g = mk({ controllers: [{ team: 1, mode: 'lock', player: 3 }] });
+  park(g, [0, 3]); place(g, 0, 0, 0); place(g, 3, -2.5, 0);
+  run(g, 1.5, () => [inp({ mx: 1 })]);
+  assert.ok(Math.abs(g.players[0].x) < 0.05, `the standing player moved to ${g.players[0].x}`);
+  assert.ok(g.players[3].x < g.players[0].x - 2 * P.R + 0.02, 'and the runner did not pass through him');
 });

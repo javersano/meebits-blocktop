@@ -57,4 +57,4 @@ export const TRICK = {
   COMBO_GAP: 3,
 };
 
-export const HEAT = { FULL: 100, TIME: 12, TRICK: 3, COMBO: 2, ANKLE: 12, STEAL: 8, BLOCK: 10, DUNK: 10, POSTER: 6, OOP: 18, THREE: 8, BASKET: 4 };
+export const HEAT = { FULL: 100, TIME: 12, TRICK: 2, COMBO: 1, ANKLE: 12, STEAL: 8, BLOCK: 10, DUNK: 10, POSTER: 6, OOP: 18, THREE: 8, BASKET: 4 };

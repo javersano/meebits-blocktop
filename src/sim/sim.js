@@ -108,6 +108,8 @@ function read(src, raw, dt) {
   return o;
 }
 
+const give = (p) => (p.st === 'stun' ? 3 : Math.hypot(p.vx, p.vz) * (p.st === 'trick' ? 0.3 : 1));
+
 function separate(g) {
   const ps = g.players, min = 2 * P.R, solid = (p) => p.st !== 'dunk' && p.st !== 'layup' && p.st !== 'hang';
   for (let i = 0; i < ps.length; i++) {
@@ -117,8 +119,10 @@ function separate(g) {
       let dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
       if (d >= min) continue;
       if (d < 1e-4) { dx = 1; dz = 0; d = 1; }
-      const push = (min - d) / 2, ux = dx / d, uz = dz / d;
-      a.x -= ux * push; a.z -= uz * push; b.x += ux * push; b.z += uz * push;
+      // whoever is moving gives way: a set player is solid, a stunned one is not, a trick is hard to stop
+      const wa = give(a), wb = give(b), share = wa + wb > 0.2 ? wa / (wa + wb) : 0.5;
+      const over = min - d, ux = dx / d, uz = dz / d;
+      a.x -= ux * over * share; a.z -= uz * over * share; b.x += ux * over * (1 - share); b.z += uz * over * (1 - share);
     }
   }
   const bx = BOUND_X - P.R, bz = BOUND_Z - P.R;
