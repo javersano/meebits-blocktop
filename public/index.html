@@ -112,7 +112,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   <div id="hud" hidden>
     <div class="board" aria-live="off">
       <div class="team home" id="t0"><span class="who" id="n0">HOME</span><span class="pts" id="s0">0</span><i class="heat"><b id="h0"></b></i></div>
-      <div class="clock" id="clockbox"><span id="clock">20</span><small>TO 21</small></div>
+      <div class="clock" id="clockbox"><span id="clock">20</span><small>SHOT</small></div>
       <div class="team away" id="t1"><span class="who" id="n1">AWAY</span><span class="pts" id="s1">0</span><i class="heat"><b id="h1"></b></i></div>
     </div>
     <div id="banner"></div>
@@ -175,10 +175,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
     <section class="panel" id="p-friends" hidden>
       <h2>FRIENDS</h2>
       <p id="room-msg"></p>
-      <div class="row">
+      <div class="row" id="room-make">
         <button class="slab go" id="room-host" type="button"><span>START A ROOM</span></button>
       </div>
-      <div class="row">
+      <div class="row" id="room-enter">
         <label class="field" for="room-code">ROOM CODE<input id="room-code" maxlength="5" autocomplete="off" autocapitalize="characters" style="width:120px"></label>
         <button class="slab" id="room-join" type="button"><span>JOIN</span></button>
       </div>

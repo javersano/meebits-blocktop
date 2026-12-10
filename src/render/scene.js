@@ -44,12 +44,13 @@ export function createScene(canvas, lib, { low = false, models = {} } = {}) {
   const marker = new Mesh(new ConeGeometry(0.17, 0.3, 4), new MeshBasicMaterial({ color: PAL.line }));
   marker.rotation.x = Math.PI; scene.add(marker);
 
-  let actors = [], time = 0, shake = 0, punch = 0, hype = 0, loaded = 0;
+  let actors = [], time = 0, shake = 0, punch = 0, hype = 0, loaded = 0, ballMode = '', onDribble = null;
+  const carry = new Vector3(), ballAt = new Vector3();
   const focus = new Vector3(0, 1.5, 0), want = new Vector3(), fxNet = [0, 0], fxRim = [0, 0];
 
   /** Put six players on the court. players: [{ token, team }]. */
   function setPlayers(players) {
-    for (const a of actors) { scene.remove(a.av.root, a.ring); }
+    for (const a of actors) { scene.remove(a.av.root, a.ring); if (a.ball) scene.remove(a.ball); }
     loaded = 0;
     actors = players.map(({ token, team }) => {
       const av = createAvatar({ token, team });
@@ -79,7 +80,7 @@ export function createScene(canvas, lib, { low = false, models = {} } = {}) {
       const a = actors[i];
       if (!a) return;
       if (a.ver !== a.av.version) { a.anim = new Animator(a.av.rig, lib, a.av.scale); a.ver = a.av.version; }
-      const out = a.anim.update(p, dt, view);
+      const out = a.anim.update(p, dt, view.lab ? view.lab[i] : view);
       a.av.apply(out.pose);
       a.av.root.position.set(p.x, p.y, p.z);
       a.av.root.rotation.y = p.face + (out.yaw || 0);
@@ -88,9 +89,18 @@ export function createScene(canvas, lib, { low = false, models = {} } = {}) {
       a.ring.position.set(p.x, 0.025, p.z);
       a.ring.material.color.copy(hot ? heatColor : you ? chalk : teamColor[p.team]);
       a.ring.material.opacity = hot ? 0.75 + 0.25 * Math.sin(time * 14) : you ? 1 : 0.8;
-      if (i === holder && out.ball) ball.position.set(out.ball[0], out.ball[1], out.ball[2]).applyAxisAngle(Y, a.av.root.rotation.y).multiplyScalar(1).add(a.av.root.position);
+      const holds = out.ball && (view.lab ? true : i === holder);
+      if (view.lab) { a.ball ??= ball.clone(); scene.add(a.ball); a.ball.visible = !!holds; }
+      if (holds) (view.lab ? a.ball.position : ballAt).set(out.ball[0], out.ball[1], out.ball[2]).multiplyScalar(a.av.scale).applyAxisAngle(Y, a.av.root.rotation.y).add(a.av.root.position);
+      if (holds && !view.lab && p.st === 'free') { const n = Math.floor(a.anim.drib + 0.5); if (n !== a.bounces) { a.bounces = n; if (onDribble) onDribble(p); } }
     });
-    if (holder < 0 || !actors[holder] || !actors[holder].anim.ball) ball.position.set(b.x, b.y, b.z);
+    if (holder < 0 || !actors[holder] || !actors[holder].anim.ball) ballAt.set(b.x, b.y, b.z);
+    // when the ball changes hands or leaves one, ease from where it was drawn onto its new path
+    const mode = holder >= 0 ? `h${holder}` : b.st;
+    if (mode !== ballMode) { ballMode = mode; carry.copy(ball.position).sub(ballAt); if (carry.length() > 2.5) carry.set(0, 0, 0); }
+    carry.multiplyScalar(Math.exp(-16 * dt));
+    ball.position.copy(ballAt).add(carry);
+    ball.visible = !view.lab;
     ball.rotation.z -= b.vx * dt * 4; ball.rotation.x += b.vz * dt * 4;
     const hotBall = holder >= 0 ? view.heated[view.players[holder].team] > 0 : b.heat && b.st === 'shot';
     ballMat.emissiveIntensity += ((hotBall ? 1.6 : 0) - ballMat.emissiveIntensity) * Math.min(1, dt * 8);
@@ -134,5 +144,5 @@ export function createScene(canvas, lib, { low = false, models = {} } = {}) {
     camera.updateProjectionMatrix();
   }
 
-  return { setPlayers, update, resize, react, get avatars() { return actors.length; }, get modelsLoaded() { return loaded; }, renderer, camera, scene };
+  return { setPlayers, update, resize, react, set onDribble(fn) { onDribble = fn; }, get actors() { return actors; }, get avatars() { return actors.length; }, get modelsLoaded() { return loaded; }, renderer, camera, scene };
 }

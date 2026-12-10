@@ -114,7 +114,13 @@ function wireMenus() {
   on('go-cpu', () => startCpu());
   on('go-how', () => show('p-how'));
   on('how-ok', () => show('p-title'));
-  on('go-friends', () => show('p-friends'));
+  on('go-friends', () => {
+    // rooms need a page that may open connections to other players; a preview host that blocks them says so
+    const can = !!cfg.rooms;
+    $('room-make').hidden = $('room-enter').hidden = !can;
+    if (!can) $('room-msg').textContent = 'Rooms open once the game is on its own web link. This preview plays against the CPU.';
+    show('p-friends');
+  });
   on('friends-back', () => show('p-title'));
   on('again', () => startCpu(session.tokens));
   on('to-title', () => { startDemo(); show('p-title'); });
@@ -145,6 +151,29 @@ function wireMenus() {
   });
 }
 
+/**
+ * Pose lab (?lab=0..3): six players frozen mid-move, to look at the animation without playing.
+ * Each entry: state, whether he has the ball, and the fields that place him in the move.
+ */
+const LAB = [
+  [['free', 1, {}], ['free', 1, { vx: 4.4 }], ['shoot', 1, { t: 0.1 }], ['shoot', 1, { t: 0.3, y: 0.5 }], ['shoot', 0, { t: 0.46, y: 0.45, rel: 1 }], ['layup', 1, { t: 0.4, y: 0.9 }]],
+  [['dunk', 1, { v: 0, t: 0.33, y: 1 }], ['dunk', 1, { v: 1, t: 0.52, y: 1.3 }], ['dunk', 1, { v: 2, t: 0.58, y: 1.3 }], ['hang', 0, { t: 0.1, y: 1.3 }], ['dunk', 1, { v: 3, t: 0.3, y: 0.9 }], ['pass', 1, { t: 0.06 }]],
+  [['free', 0, { team: 1 }], ['steal', 0, { t: 0.16, team: 1 }], ['block', 0, { t: 0.3, y: 0.95, team: 1 }], ['trick', 1, { v: 0, t: 0.17 }], ['trick', 1, { v: 2, t: 0.2 }], ['trick', 1, { v: 4, t: 0.12 }]],
+  [['stun', 0, { v: 1, t: 0.5, dur: 1, team: 1 }], ['trick', 1, { v: 3, t: 0.24 }], ['cele', 0, {}], ['sad', 0, { team: 1 }], ['stun', 0, { v: 2, t: 0.3, dur: 0.7, y: 0.8 }], ['free', 0, { vx: 6.2, tb: 1 }]],
+];
+function lab(page) {
+  const turn = +query.get('face') || 0.5;
+  const players = LAB[page % LAB.length].map(([st, has, o], id) => ({ id, team: 0, token: squad[id % 3], x: -5 + id * 2, z: 1.5, y: 0, vx: 0, vz: 0, face: turn, st, t: 0, v: 0, dur: 0.6, rel: 0, tb: 0, turbo: 1, has, ...o }));
+  const game = { players, ball: { st: 'loose', holder: -1, x: 0, y: 0.12, z: 0, vx: 0, vz: 0 }, scores: [0, 0], heat: [0, 0], heated: [0, 0], poss: 0, phase: 'live', shotClock: 20, tick: 0, events: [] };
+  game.lab = players.map((p) => ({ ...game, ball: { st: p.has ? 'held' : 'loose', holder: p.has ? p.id : -1 } }));
+  const tokens = [...squad, ...randomThree(squad)];
+  players.forEach((p, i) => { p.token = tokens[i]; });
+  session = { game, demo: true, team: -1, me: -1, tokens, advance() { game.tick++; }, drain() {}, close() {} };
+  view = Object.create(game); acc = 0;
+  scene.setPlayers(players.map((p) => ({ token: p.token, team: p.team })));
+  hudEl.hidden = true;
+}
+
 async function boot() {
   const [bin, index, local] = await Promise.all([
     fetch('assets/motions.bin').then((r) => r.arrayBuffer()),
@@ -156,16 +185,18 @@ async function boot() {
   const low = Math.min(window.innerWidth, window.innerHeight) < 520 || query.has('low');
   scene = createScene($('view'), lib, { low, models: { local, cdn: cfg.cdn || '' } });
   hud = createHud(hudEl); controls = createControls(stage); audio = createAudio();
+  scene.onDribble = () => { if (session && !session.demo) audio.event({ type: 'dribble' }); };
+  for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => audio.unlock(), { passive: true });
   wireMenus(); layout();
   window.addEventListener('resize', layout);
   $('boot-msg').textContent = local.length || cfg.cdn ? '' : 'This preview has no Meebit models with it, so the players are block stand-ins on the Meebit skeleton.';
-  if (query.has('play')) startCpu(); else { startDemo(); if (query.has('demo')) show(null); }
+  if (query.has('lab')) { lab(+query.get('lab') || 0); show(null); } else if (query.has('play')) startCpu(); else { startDemo(); if (query.has('demo')) show(null); }
   last = performance.now();
   requestAnimationFrame(frame);
   window.__bt = {
     ready: true,
     state: () => ({ tick: session.game.tick, points: session.game.scores[0] + session.game.scores[1], games, avatars: scene.avatars, models: scene.modelsLoaded, phase: session.game.phase, me: session.me }),
-    get session() { return session; },
+    get session() { return session; }, get scene() { return scene; },
   };
 }
 
