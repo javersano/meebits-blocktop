@@ -1,6 +1,7 @@
 // Browser check: serve dist/, open the game in headless Chrome, let it run, take screenshots and
 // fail on console errors or a game that did not start.
 //   node tools/shoot.mjs --query "demo=1&speed=4" --size 844x390 --secs 12 --shots 2,6,11 --out /tmp/shots --name phone
+//   optional limits: --min-models 6 --min-crowd 6 --max-tex-mb 60 --expect-score
 // Exit code 0 only if the page reported ready, the sim advanced and there were no errors.
 import path from 'node:path';
 import fs from 'node:fs';
@@ -15,6 +16,7 @@ const [w, h] = arg('size', '1280x720').split('x').map(Number);
 const secs = +arg('secs', '10'), shots = arg('shots', '').split(',').filter(Boolean).map(Number);
 const out = arg('out', '/tmp/shots'), name = arg('name', 'shot'), query = arg('query', 'demo=1');
 const wantScore = process.argv.includes('--expect-score');
+const maxTex = +arg('max-tex-mb', '0'), minCrowd = +arg('min-crowd', '0'), minModels = +arg('min-models', '0');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist');
 const { server, port } = await serve(root);
@@ -41,6 +43,9 @@ try {
   if (!(last.tick > first.tick + 30)) fail = 'the simulation did not advance';
   else if (last.avatars !== 6) fail = `expected 6 avatars, saw ${last.avatars}`;
   else if (wantScore && last.points <= first.points && last.games === first.games) fail = 'nobody scored';
+  else if (last.models < minModels) fail = `expected ${minModels} player models, ${last.models} loaded`;
+  else if (last.crowd < minCrowd) fail = `expected ${minCrowd} Meebits in the crowd, ${last.crowd} loaded`;
+  else if (maxTex && last.texMB > maxTex) fail = `textures take ${last.texMB} MB, over the ${maxTex} MB allowed`;
 } catch (e) { fail = String(e.message || e); }
 await browser.close(); server.close();
 if (errors.length) console.log('console errors:\n  ' + [...new Set(errors)].slice(0, 12).join('\n  '));

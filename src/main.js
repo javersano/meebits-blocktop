@@ -8,6 +8,7 @@ import { createHud } from './render/hud.js';
 import { createControls } from './input/controls.js';
 import { createAudio } from './audio/audio.js';
 import { validToken, pad, LAST_TOKEN } from './render/avatar.js';
+import { crowdTokens } from './render/crowd.js';
 
 const cfg = window.BLOCKTOP || {}, query = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
@@ -22,8 +23,9 @@ if (!Array.isArray(squad) || squad.length !== 3 || !squad.every(validToken)) squ
 let skill = +store.get('skill', 0.6) || 0.6;
 const speed = Math.min(16, Math.max(0.1, +query.get('speed') || 1));
 let pool = [];                                         // models shipped with this build; the whole collection when the CDN is in reach
+let crowd = [];                                        // Meebits standing at the fence: never also on the court
 const randomToken = () => (!cfg.cdn && pool.length >= 6 ? pool[Math.floor(Math.random() * pool.length)] : 1 + Math.floor(Math.random() * LAST_TOKEN));
-const randomThree = (avoid = []) => { const out = []; while (out.length < 3) { const t = randomToken(); if (!out.includes(t) && !avoid.includes(t)) out.push(t); } return out; };
+const randomThree = (avoid = []) => { const out = []; while (out.length < 3) { const t = randomToken(); if (!out.includes(t) && !avoid.includes(t) && !crowd.includes(t)) out.push(t); } return out; };
 
 let scene, hud, controls, audio, session = null, view = null, paused = false, acc = 0, last = 0, games = 0, overTimer = 0;
 
@@ -205,11 +207,16 @@ async function boot() {
   window.addEventListener('resize', layout);
   $('boot-msg').textContent = pool.length || cfg.cdn ? '' : 'This preview has no Meebit models with it, so the players are block stand-ins on the Meebit skeleton.';
   if (query.has('lab')) { lab(+query.get('lab') || 0); show(null); } else if (query.has('play')) startCpu(); else { startDemo(); if (query.has('demo')) show(null); }
+  // Meebits at the fence: after the players, so their models load first; none if the device asks to save data
+  const saver = navigator.connection && navigator.connection.saveData;
+  const want = query.has('crowd') ? Math.max(0, Math.min(20, +query.get('crowd') || 0)) : saver || query.has('lab') ? 0 : low ? 6 : 14;
+  crowd = crowdTokens(want, { pool, cdn: cfg.cdn, avoid: session.tokens });
+  scene.fillCrowd(crowd);
   last = performance.now();
   requestAnimationFrame(frame);
   window.__bt = {
     ready: true,
-    state: () => ({ tick: session.game.tick, points: session.game.scores[0] + session.game.scores[1], games, avatars: Math.min(6, scene.avatars), all: scene.avatars, models: scene.modelsLoaded, phase: session.game.phase, me: session.me }),
+    state: () => ({ tick: session.game.tick, points: session.game.scores[0] + session.game.scores[1], games, avatars: Math.min(6, scene.avatars), all: scene.avatars, models: scene.modelsLoaded, crowd: scene.crowdLoaded, crowdSize: scene.crowdSize, texMB: scene.textureMB(), phase: session.game.phase, me: session.me }),
     get session() { return session; }, get scene() { return scene; },
   };
 }

@@ -123,3 +123,24 @@
 ### Task 7: Verify and ship
 
 - [ ] `npm test` green; smoke run at phone and laptop sizes; fetch real models if the CDN is reachable and check body types, scale and facing by eye; write `README.md`; publish the preview build.
+
+### Task 8: Meebits in the crowd
+
+Asked for by Justin while Task 6 was under way: "It would be cool to see meebits in the crowd too."
+A Meebit's model is light on triangles (about 5,000) but carries about 25 texture maps, most 1024 px:
+roughly 100 MB on the graphics card each. Six players are already about 600 MB, so the crowd starts
+with a texture diet.
+
+**Files:** `src/render/avatar.js`, `src/render/crowd.js` (new), `src/render/scene.js`, `src/main.js`, `tests/render.test.js`, `tools/shoot.mjs`
+
+**Interfaces:**
+- `detailFor({ low, role })` gives `{ base, mr, normal }`: the largest side in pixels for each kind of map, 0 to leave it out. role is `'player'` or `'crowd'`.
+- `trimMaterials(json, detail)` removes from a glTF's JSON the maps a detail level leaves out, before anything is decoded.
+- `createAvatar({ token, team, detail })`; `av.loadModel(urls)` shrinks the maps it keeps to the detail's sizes.
+- `crowdSpots(n)` gives n places `{ x, z, face }` outside the cage; `crowdTokens(n, { pool, cdn, avoid, rnd })` gives up to n distinct tokens.
+- `createCrowd(scene, lib, { models, low })` gives `{ fill(tokens), hide(tokens), update(dt, time, hype, ball, camera), size, loaded }`.
+
+- [ ] Tests: detail levels by device and role; trimmed materials keep base colour and lose only what the level leaves out, with metal kept sane; crowd spots are outside the lines, off the open near side, at least 0.95 m apart and face the court; crowd tokens are distinct, avoid the players, and come from the packed models when the CDN is out of reach.
+- [ ] Browser check: six players under 60 MB of textures on a phone-sized page (about 600 MB before); crowd Meebits load after the players and stand behind the far fence and both baskets; look at screenshots before and after.
+- [ ] Crowd Meebits idle, watch the ball, and cheer and hop when the crowd's hype rises. No stand-ins: a spot stays empty until its model is in. None when the device asks to save data.
+- [ ] Implement, commit, publish the preview again.

@@ -20,8 +20,8 @@ function texture(w, h, draw) {
   return t;
 }
 
-function groundTexture() {
-  const W = 2048, H = Math.round((W * BOUND_Z) / BOUND_X), k = W / (2 * BOUND_X), r = lcg(7);
+function groundTexture(W) {
+  const H = Math.round((W * BOUND_Z) / BOUND_X), k = W / (2 * BOUND_X), r = lcg(7);
   const X = (x) => (x + BOUND_X) * k, Z = (z) => (z + BOUND_Z) * k;
   return texture(W, H, (g) => {
     g.fillStyle = PAL.asphalt; g.fillRect(0, 0, W, H);
@@ -99,7 +99,7 @@ function hoop(s) {
 }
 
 /** Returns { group, hoops: [team 0's target, team 1's target], crowd, sun, update(t, hype) }. */
-export function buildCourt(scene) {
+export function buildCourt(scene, { low = false } = {}) {
   const group = new Group(), r = lcg(42);
   scene.background = texture(16, 256, (g) => {
     const sky = g.createLinearGradient(0, 0, 0, 256);
@@ -110,7 +110,7 @@ export function buildCourt(scene) {
 
   const street = new Mesh(new PlaneGeometry(400, 400), new MeshStandardMaterial({ color: 0x1b1e27, roughness: 1 }));
   street.rotation.x = -Math.PI / 2; street.position.y = -0.02; group.add(street);
-  const ground = new Mesh(new PlaneGeometry(2 * BOUND_X, 2 * BOUND_Z), new MeshStandardMaterial({ map: groundTexture(), roughness: 0.92 }));
+  const ground = new Mesh(new PlaneGeometry(2 * BOUND_X, 2 * BOUND_Z), new MeshStandardMaterial({ map: groundTexture(low ? 1024 : 2048), roughness: 0.92 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; group.add(ground);
 
   const hoops = [hoop(1), hoop(-1)];
@@ -120,7 +120,9 @@ export function buildCourt(scene) {
   const link = chainLink(), post = new MeshStandardMaterial({ color: 0x59606c, roughness: 0.5, metalness: 0.7 });
   const fence = (w, x, z, ry) => {
     const t = link.clone(); t.needsUpdate = true; t.repeat.set(w / 0.16, 4.4 / 0.16);
-    const m = new Mesh(new PlaneGeometry(w, 4.4), new MeshStandardMaterial({ color: 0xaeb6c2, alphaMap: t, alphaTest: 0.4, side: DoubleSide, roughness: 0.5, metalness: 0.7 }));
+    // blended, not cut out: far off the wires thin to a light veil instead of a speckle, and the crowd behind reads through
+    const m = new Mesh(new PlaneGeometry(w, 4.4), new MeshStandardMaterial({ color: 0xaeb6c2, alphaMap: t, transparent: true, opacity: 0.62, alphaTest: 0.03, depthWrite: false, side: DoubleSide, roughness: 0.5, metalness: 0.7 }));
+    m.renderOrder = -1;
     m.position.set(x, 2.2, z); m.rotation.y = ry; group.add(m);
     const n = Math.round(w / 3.65);
     for (let i = 0; i <= n; i++) {

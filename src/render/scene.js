@@ -5,7 +5,8 @@ import {
 } from 'three';
 import { BALL_R, BOUND_Z } from '../sim/constants.js';
 import { buildCourt, PAL } from './court.js';
-import { createAvatar, modelUrls } from './avatar.js';
+import { createAvatar, modelUrls, detailFor, setLoadLimit } from './avatar.js';
+import { createCrowd } from './crowd.js';
 import { Animator } from '../anim/animator.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -25,14 +26,16 @@ function ballTexture() {
   return t;
 }
 
-/** canvas: where to draw. lib: the motion library. models: { local: number[], cdn: string } for modelUrls. */
+/** canvas: where to draw. lib: the motion library. models: { local: {token: url}, cdn: string } for modelUrls. low: a small screen. */
 export function createScene(canvas, lib, { low = false, models = {} } = {}) {
   const renderer = new WebGLRenderer({ canvas, antialias: !low, powerPreference: 'high-performance' });
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = AgXToneMapping; renderer.toneMappingExposure = 1.08;   // the kit's house look: AgX and a warm low sun
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFSoftShadowMap;
   const scene = new Scene(), camera = new PerspectiveCamera(32, 16 / 9, 0.5, 420);
-  const court = buildCourt(scene);
+  const court = buildCourt(scene, { low });
+  const crowd = createCrowd(scene, lib, { models, low }), playerDetail = detailFor({ low, role: 'player' });
+  setLoadLimit(low ? 2 : 4);
   court.sun.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048);
 
   const ballMat = new MeshStandardMaterial({ map: ballTexture(), roughness: 0.7, emissive: new Color(PAL.heat), emissiveIntensity: 0 });
@@ -52,8 +55,9 @@ export function createScene(canvas, lib, { low = false, models = {} } = {}) {
   function setPlayers(players) {
     for (const a of actors) { scene.remove(a.av.root, a.ring); if (a.ball) scene.remove(a.ball); }
     loaded = 0;
+    crowd.hide(players.map((p) => p.token));
     actors = players.map(({ token, team }) => {
-      const av = createAvatar({ token, team });
+      const av = createAvatar({ token, team, detail: playerDetail });
       const ring = new Mesh(ringGeo, new MeshBasicMaterial({ color: teamColor[team], transparent: true, opacity: 0.85 }));
       ring.rotation.x = -Math.PI / 2;
       scene.add(av.root, ring);
@@ -118,6 +122,7 @@ export function createScene(canvas, lib, { low = false, models = {} } = {}) {
     });
     hype = Math.max(0, hype - dt * 0.35);
     court.update(time, hype);
+    crowd.update(dt, time, hype, ball.position, camera);
 
     // camera: from the near sideline, panning with the ball and leaning the way the play is going
     const lead = view.poss === 0 ? 1.5 : view.poss === 1 ? -1.5 : 0;
@@ -144,5 +149,27 @@ export function createScene(canvas, lib, { low = false, models = {} } = {}) {
     camera.updateProjectionMatrix();
   }
 
-  return { setPlayers, update, resize, react, set onDribble(fn) { onDribble = fn; }, get actors() { return actors; }, get avatars() { return actors.length; }, get modelsLoaded() { return loaded; }, renderer, camera, scene };
+  /** Megabytes of texture the scene's meshes hold, mip chains included. The browser checks watch this. */
+  function textureMB() {
+    const seen = new Set();
+    let bytes = 0;
+    scene.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const m of [].concat(o.material)) {
+        for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap']) {
+          const t = m[k];
+          if (t && t.image && !seen.has(t.source)) { seen.add(t.source); bytes += (t.image.width || 0) * (t.image.height || 0) * 4 * 1.33; }
+        }
+      }
+    });
+    return Math.round(bytes / 1048576);
+  }
+
+  return {
+    setPlayers, update, resize, react, textureMB, fillCrowd: crowd.fill,
+    set onDribble(fn) { onDribble = fn; },
+    get actors() { return actors; }, get avatars() { return actors.length; }, get modelsLoaded() { return loaded; },
+    get crowdLoaded() { return crowd.loaded; }, get crowdSize() { return crowd.size; },
+    renderer, camera, scene,
+  };
 }
