@@ -10,10 +10,12 @@ code on that rig, the hands placed on the ball by IK.
 
 ```bash
 npm install
-npm run pack            # packs the kit's motions; needs the kit checked out beside this repo (or pass its motions folder)
 node build.mjs          # dist/, loading any Meebit from the MeebCo CDN by token number
 node tools/serve.mjs    # http://127.0.0.1:8080
 ```
+
+The motions are already packed in `public/assets/motions.json`. `npm run pack` repacks them from a
+checkout of meebits-kit beside this repo.
 
 `node build.mjs --no-cdn` builds a page that never leaves its own origin and plays only the models in
 `public/models`. Fill that folder with `node tools/fetch-models.mjs 9382 8506 2785` or `--random 30`.
@@ -25,11 +27,13 @@ A Meebit's model is light on triangles but ships about 25 texture maps at up to 
 Other build switches: `--no-rooms` leaves out online rooms (for hosts that block connections between
 players), `--squad 9382,8506,2785` sets the three a new visitor starts with (otherwise three at random).
 
-`npm test` runs the simulation, bot, pose, rig, netcode and room tests. Two browser checks drive the
-build in headless Chrome and fail on console errors:
+`npm test` runs the simulation, bot, pose, rig, netcode and room tests. Three browser checks drive the
+build in headless Chrome and fail on console errors; `npm run check` runs them all against a `--no-cdn`
+build, which needs models in `public/models`:
 
 ```bash
 node tools/shoot.mjs --query "demo=1&speed=3" --min-models 6 --min-crowd 6 --max-tex-mb 60   # one page, with screenshots
+node tools/ui-check.mjs                # models that fail to load, the squad picker, a tab that was away
 node tools/room-check.mjs --secs 30    # one page hosts, another joins through a broker on this machine
 ```
 
@@ -59,10 +63,11 @@ A snapshot is the whole game state, about 45 KB a second to each guest.
 | `src/render` | Three.js: Meebit avatars with a block stand-in while a model loads, Meebits in the crowd, the court, camera, HUD. |
 | `src/net` | Rooms: the wire format, host and guest sessions, the lobby, and transports (in memory for tests, PeerJS for the site). |
 | `src/input`, `src/audio` | Touch, keyboard and gamepad; synthesized sound and beat. |
-| `docs/superpowers` | The design and the build plan. |
+| `docs` | Every decision made along the way (`DECISIONS.md`), the design and the build plan. |
 
 ## Rights
 
-The code here is new. The motions are Bailey's, made for MeebCo, MIT-licensed in meebits-kit. Meebit
+The code here is new. The motions in `public/assets/motions.json` are Bailey's, made for MeebCo and
+MIT-licensed in meebits-kit; that licence is in `licenses/`. Meebit
 models are not part of this repo: they are fetched from the MeebCo CDN and stay under the
 [Meebits NFT License Terms](https://meebits.com/legal/license). This is not an NBA product.
