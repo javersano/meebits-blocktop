@@ -1,12 +1,12 @@
 # Decisions made while building Meebits Blocktop
 
-Justin asked for an NBA Street style game with Meebits that he can play with friends. The plan left
-many choices open, and some turned out wrong once real Meebits were on the court. This is every call
-Claude made on his behalf, each with what it costs if it was the wrong one. Any of them can be changed.
+The brief was an NBA Street style game with Meebits to play with friends. The plan left many choices
+open, and some turned out wrong once real Meebits were on the court. This is every call made while
+building, each with what it costs if it was the wrong one. Any of them can be changed.
 
-The final review of the whole build was done by Claude itself, not by a separate reviewer.
+The game was built by Claude. The final review of the whole build was a self-review, not a separate reviewer's.
 
-## Calls you may want to overrule
+## Calls open to change
 
 **How it plays**
 
@@ -37,12 +37,12 @@ The final review of the whole build was done by Claude itself, not by a separate
    (about 0.5 MB each) from MeebCo's CDN.
 9. The fences are drawn as a light veil instead of a hard chain-link cut-out. At distance the cut-out
    turned to a speckle that hid the crowd. If wrong: the cage reads lighter than before.
-10. A new device starts with three Meebits picked at random, not 9382, 8506 and 2785. With one default,
-    every friend arrived in a room as #9382. A link ending `?squad=9382,8506,2785` sets yours, and the
-    preview keeps your three. If wrong: on the real link you see three strangers until you open your
-    link once or type your tokens under SQUAD.
-11. Which Meebits a public game may show is MeebCo's call, not Claude's. The game loads any token from
-    MeebCo's CDN. The repository holds no model files.
+10. A new device starts with three Meebits picked at random, not one fixed squad. With one default,
+    every friend arrived in a room as the same Meebit. A link ending `?squad=9382,8506,2785` sets a
+    squad, and a build can name one. If wrong: a new player sees three strangers until he opens a link
+    with his squad once or types his tokens under SQUAD.
+11. Which Meebits a public game may show is MeebCo's call. The game loads any token from MeebCo's CDN.
+    The repository holds no model files.
 
 **Playing with friends**
 
@@ -70,9 +70,8 @@ The final review of the whole build was done by Claude itself, not by a separate
 
 ## Calls about how it was built
 
-19. Building started without waiting for a plan review, because each round trip was taking about 45
-    minutes. The design lists these calls so they can be overruled. If wrong: you would have changed the
-    plan before code existed.
+19. Building started without waiting for a plan review. The design lists these calls so they can be
+    overruled. If wrong: the plan would have changed before code existed.
 20. One branch in a new repository, no separate worktree: there was nothing to protect. No cost.
 21. Tests were written and watched failing one module at a time, not one behaviour at a time. Cost: the
     proof that a test can fail is per module.
@@ -82,12 +81,12 @@ The final review of the whole build was done by Claude itself, not by a separate
     loops on a copy of the first frame. No cost.
 24. The idle test checks that the head is well above the hips, not above 1.3 m: Bailey's idles lean the
     spine forward. No cost.
-25. Once you allowed cdn.meebco.com, the rig code was tested against 33 real Meebit skeletons. The CDN
+25. Once cdn.meebco.com was in reach, the rig code was tested against 33 real Meebit skeletons. The CDN
     lets any website load models, which settled the design's biggest open risk.
 26. The stand-in block figure uses a real male Meebit's joint positions, measured from 9382.
 27. `?lab=0` to `?lab=3` freeze every move mid-action, to look at animation without playing. No cost.
 28. The solo preview was published before rooms existed, because rooms cannot run inside a Claude preview
-    page and you had waited a long time for something to play. No cost.
+    page. No cost.
 29. The host rounds its own game state to the precision it sends. Without that, a friend's replay drifted
     off the host's line in about 1 snapshot in 80. No cost seen; the solo game never does this.
 30. The code's sessions keep the shape solo games already had (`advance`, `drain`, `game`, `me`) instead

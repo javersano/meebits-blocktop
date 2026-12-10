@@ -4,9 +4,8 @@
 
 ## Intent
 
-Justin, creative director for Meebits, wants a real 3D street-basketball game with NBA Street
-vibes, starring Meebits, that he can play with his friends. It is for fun first. It may grow into
-something MeebCo shows publicly.
+The brief: a real 3D street-basketball game with NBA Street vibes, starring Meebits, to play with
+friends. It is for fun first.
 
 ## Goals
 
@@ -24,7 +23,7 @@ something MeebCo shows publicly.
 
 - Players that do not read as Meebits.
 - NBA marks, team names, or NBA Street's own names ("Gamebreaker").
-- A toy: flat, 2D, or a minigame. Justin said so directly: "not arcade, a real 3D build".
+- A toy: flat, 2D, or a minigame. The brief says so directly: "not arcade, a real 3D build".
 
 ## What the kit gives, and what it does not
 
@@ -60,7 +59,7 @@ something MeebCo shows publicly.
 3. Unreal, from the kit's importer. Best fidelity, but no link to play, large downloads, and it
    cannot be built or tested from this workspace.
 
-Justin chose 3v3 full court and the real-3D, NBA Street direction. The stack is Claude's call.
+The brief chose 3v3 full court and the real-3D, NBA Street direction. The stack was the builder's call.
 
 ## The game
 
@@ -88,7 +87,7 @@ Justin chose 3v3 full court and the real-3D, NBA Street direction. The stack is 
   clips drive locomotion and celebrations. Basketball moves are authored ball-first: a ball path
   for each action, hands placed on it by two-bone IK, body curves on top.
 - `src/render`: Three.js. Meebit GLB avatar with a block stand-in while a model loads or if it
-  cannot. Real Meebits also stand in the crowd outside the cage (added at Justin's request), and
+  cannot. Real Meebits also stand in the crowd outside the cage (added on request), and
   every model's textures are cut to the screen's needs before upload. Court built from boxes to sit with the voxel characters. AgX tone mapping and a warm
   low sun, after the kit's house look. Sideline camera that tracks the ball.
 - `src/net`: host-authoritative. Clients send inputs, the host sends snapshots at 20 Hz. As built,
@@ -104,7 +103,7 @@ Justin chose 3v3 full court and the real-3D, NBA Street direction. The stack is 
 Tuning numbers, camera feel, bot difficulty, the look of the HUD, which of Bailey's clips play
 for which celebration.
 
-## Claude's calls, for Justin to overrule
+## Calls made while designing, open to change
 
 Working title. Web stack. 2s and 3s to 21. Caged court with no out of bounds. Team control when
 you are the only human on a team. "Heat Check" as the meter's name. PeerJS's public broker for

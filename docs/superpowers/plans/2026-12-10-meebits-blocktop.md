@@ -126,7 +126,7 @@
 
 ### Task 8: Meebits in the crowd
 
-Asked for by Justin while Task 6 was under way: "It would be cool to see meebits in the crowd too."
+Asked for while Task 6 was under way: "It would be cool to see meebits in the crowd too."
 A Meebit's model is light on triangles (about 5,000) but carries about 25 texture maps, most 1024 px:
 roughly 100 MB on the graphics card each. Six players are already about 600 MB, so the crowd starts
 with a texture diet.
