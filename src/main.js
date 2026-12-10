@@ -7,8 +7,10 @@ import { createScene } from './render/scene.js';
 import { createHud } from './render/hud.js';
 import { createControls } from './input/controls.js';
 import { createAudio } from './audio/audio.js';
-import { validToken, pad, LAST_TOKEN } from './render/avatar.js';
+import { validToken, parseSquad, pad, LAST_TOKEN } from './render/avatar.js';
 import { crowdTokens } from './render/crowd.js';
+import { hostRoom, joinRoom } from './net/room.js';
+import { hostTransport, guestTransport, cleanCode } from './net/peer.js';
 
 const cfg = window.BLOCKTOP || {}, query = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
@@ -17,17 +19,35 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(`blocktop.${k}`); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(`blocktop.${k}`, JSON.stringify(v)); } catch { /* storage is a convenience here */ } },
 };
-const DEFAULT_SQUAD = [9382, 8506, 2785];
-let squad = store.get('squad', DEFAULT_SQUAD);
-if (!Array.isArray(squad) || squad.length !== 3 || !squad.every(validToken)) squad = DEFAULT_SQUAD;
+let squad = [1, 2, 3];                                 // chosen in boot(), once the packed models are known
 let skill = +store.get('skill', 0.6) || 0.6;
 const speed = Math.min(16, Math.max(0.1, +query.get('speed') || 1));
 let pool = [];                                         // models shipped with this build; the whole collection when the CDN is in reach
 let crowd = [];                                        // Meebits standing at the fence: never also on the court
 const randomToken = () => (!cfg.cdn && pool.length >= 6 ? pool[Math.floor(Math.random() * pool.length)] : 1 + Math.floor(Math.random() * LAST_TOKEN));
-const randomThree = (avoid = []) => { const out = []; while (out.length < 3) { const t = randomToken(); if (!out.includes(t) && !avoid.includes(t) && !crowd.includes(t)) out.push(t); } return out; };
+/** n Meebits that are not in `avoid` and not standing in the crowd. */
+function randomTokens(n, avoid = []) {
+  const out = [];
+  for (let tries = 0; out.length < n && tries < 4000; tries++) { const t = randomToken(); if (!out.includes(t) && !avoid.includes(t) && !crowd.includes(t)) out.push(t); }
+  while (out.length < n) { const t = 1 + Math.floor(Math.random() * LAST_TOKEN); if (!out.includes(t) && !avoid.includes(t)) out.push(t); }   // the pack ran dry
+  return out;
+}
+const randomThree = (avoid = []) => randomTokens(3, avoid);
 
-let scene, hud, controls, audio, session = null, view = null, paused = false, acc = 0, last = 0, games = 0, overTimer = 0;
+let scene, hud, controls, audio, session = null, view = null, paused = false, menuOpen = false, acc = 0, last = 0, games = 0, overTimer = 0;
+
+// rooms: this device's own made-up name lets a host know it again after a dropped connection
+let room = null, roomBusy = false, waitNoted = 0;
+const pid = (() => {
+  try {
+    let v = sessionStorage.getItem('blocktop.pid');
+    if (!v) { v = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join(''); sessionStorage.setItem('blocktop.pid', v); }
+    return v;
+  } catch { return `p${Math.random().toString(36).slice(2, 14)}`; }
+})();
+// a private broker for testing on this machine only: ?broker=localhost:9000
+const onDevHost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+const broker = onDevHost && query.get('broker') ? { host: query.get('broker').split(':')[0], port: +query.get('broker').split(':')[1] || 9000, path: '/', secure: false } : cfg.broker || {};
 
 /** A game on this device: one human at most, bots for everyone else. */
 function localSession({ tokens, humans, level, seed, demo }) {
@@ -46,7 +66,7 @@ function localSession({ tokens, humans, level, seed, demo }) {
 
 function begin(next) {
   if (session) session.close();
-  session = next; view = Object.create(next.game); acc = 0; paused = false; clearTimeout(overTimer);
+  session = next; view = Object.create(next.game); acc = 0; paused = false; menuOpen = false; clearTimeout(overTimer);
   scene.setPlayers(next.game.players.map((p) => ({ token: p.token, team: p.team })));
   hudEl.hidden = !!next.demo;
   games++;
@@ -73,10 +93,109 @@ function onEvent(e) {
   if (e.type !== 'win') return;
   const won = e.team === session.team;
   overTimer = setTimeout(() => {
+    const guest = !!room && !room.state().isHost;
     $('over-title').textContent = session.team < 0 ? 'FINAL' : won ? 'YOU WIN' : 'THEY GOT YOU';
     $('f0').textContent = session.game.scores[0]; $('f1').textContent = session.game.scores[1];
+    $('again').hidden = guest;
+    $('over-note').textContent = guest ? 'The host can run it back.' : '';
     show('p-over');
   }, 2400);
+}
+
+// ---- rooms ----
+const roomMsg = (text) => { $('room-msg').textContent = text; };
+
+/** Draw the room panel from the room's state; with no room, the way in. */
+function paintRoom(s) {
+  $('room-entry').hidden = !!room || !cfg.rooms;
+  $('lobby').hidden = !room;
+  const title = $('friends-title');
+  title.textContent = room ? (s && s.code ? 'ROOM ' : 'JOINING…') : 'FRIENDS';
+  if (!room || !s) return;
+  if (s.code) { const b = document.createElement('b'); b.textContent = s.code; title.append(b); }
+  const me = s.members[s.you];
+  // each side as it would take the court: three Meebits, and who drives each
+  for (const team of [0, 1]) {
+    const ul = $(`side${team}`);
+    ul.textContent = '';
+    for (const { token, who } of s.lineup[team]) {
+      const li = document.createElement('li'), m = s.members[who];
+      const tag = !m ? (token ? 'CPU' : '') : who === s.you ? 'YOU' : !m.here ? 'AWAY' : m.host ? 'HOST' : 'FRIEND';
+      li.textContent = token ? `#${token}` : m ? 'RANDOM' : 'CPU';
+      if (!m) li.className = 'cpu'; else if (!m.here) li.className = 'away';
+      if (tag) { const small = document.createElement('small'); small.textContent = tag; li.append(small); }
+      ul.append(li);
+    }
+  }
+  $('room-start').hidden = !s.isHost;
+  $('room-side').hidden = !me;
+  if (!me) return;
+  if (!s.isHost) roomMsg(s.playing ? 'A game is on. You are in the next one.' : 'Waiting for the host to tip off.');
+  else roomMsg(s.members.length < 2 ? 'Send your friends the code or the link. Tip off whenever you like.' : '');
+}
+
+const roomTrouble = (e, code) => (e.type === 'no-room' ? `There is no room ${code}. Check the code with whoever started it.`
+  : e.type === 'timeout' ? 'The room did not answer. Try once more.'
+    : e.type === 'browser-incompatible' ? 'This browser cannot open rooms.'
+      : 'Could not reach the room service. Check your connection and try again.');
+
+/** A room's game started (a session) or ended (null). */
+function roomGame(s) {
+  if (s) { begin(s); show(null); audio.unlock(); return; }
+  startDemo(); show('p-friends'); paintRoom(room.state());
+}
+
+function roomClosed(why) {
+  room = null;
+  startDemo(); show('p-friends'); paintRoom(null);
+  roomMsg({ host: 'The host closed the room.', full: 'That room is full: six can play.', version: 'That room runs a different version of the game. Reload this page and join again.' }[why] || 'The room closed.');
+}
+
+function leaveRoom() {
+  if (!room) return;
+  const r = room;
+  room = null;
+  r.close();
+  paintRoom(null); roomMsg('');
+}
+
+async function openRoom() {
+  if (roomBusy || room) return;
+  roomBusy = true; roomMsg('Opening a room…');
+  try {
+    const t = await hostTransport({ broker });
+    room = hostRoom(t, { code: t.code, squad, level: skill, fill: randomTokens, onChange: paintRoom, onGame: roomGame });
+    paintRoom(room.state());
+  } catch (e) { roomMsg(roomTrouble(e)); }
+  roomBusy = false;
+}
+
+async function enterRoom(code) {
+  if (roomBusy || room) return;
+  if (code.length !== 4) { roomMsg('A room code is four letters or numbers.'); return; }
+  roomBusy = true; roomMsg(`Looking for room ${code}…`);
+  try {
+    const t = await guestTransport({ code, broker });
+    room = joinRoom(t, { pid, squad, onChange: paintRoom, onGame: roomGame, onClosed: roomClosed });
+    roomMsg(''); paintRoom(room.state());
+  } catch (e) { roomMsg(roomTrouble(e, code)); }
+  roomBusy = false;
+}
+
+async function shareRoom() {
+  const code = room.state().code, url = `${location.origin}${location.pathname}?room=${code}`;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Meebits Blocktop', text: `Join my room: ${code}`, url }); } catch { /* they closed the share sheet */ }
+    return;
+  }
+  try { await navigator.clipboard.writeText(url); roomMsg('Link copied.'); } catch { roomMsg(url); }
+}
+
+/** Leave the game on screen: the host takes everyone back to the room, a guest walks out, a solo game just ends. */
+function leaveGame() {
+  if (room && room.state().isHost) { room.end(); return; }
+  leaveRoom();
+  startDemo(); show('p-title');
 }
 
 function frame(now) {
@@ -93,6 +212,10 @@ function frame(now) {
     if (session.demo && session.game.phase === 'over' && session.game.phaseT > 4) startDemo();
   }
   session.drain(onEvent);
+  if (session.online && !session.isHost) {
+    if (session.status === 'mismatch') { const r = room; room = null; if (r) r.close(); roomClosed('version'); return; }
+    if (session.status === 'waiting' && now - waitNoted > 1400) { waitNoted = now; hud.note('WAITING FOR THE HOST'); }
+  }
   view.me = session.me;
   if (!session.demo) hud.update(view);
   scene.update(view, paused ? 0 : dt * speed);
@@ -112,26 +235,39 @@ function layout() {
 
 function wireMenus() {
   const on = (id, fn) => $(id).addEventListener('click', fn);
-  const pause = (v) => { if (!session || session.demo || session.game.phase === 'over') return; paused = v; show(v ? 'p-pause' : null); };
+  // an online game cannot stop for one player: there the button opens the menu and play goes on behind it
+  const pause = (v) => {
+    if (!session || session.demo || session.game.phase === 'over') return;
+    if (!session.online) paused = v;
+    menuOpen = v;
+    $('pause-title').textContent = session.online ? 'GAME ON' : 'PAUSED';
+    $('quit-label').textContent = !room ? 'QUIT' : room.state().isHost ? 'END GAME' : 'LEAVE';
+    show(v ? 'p-pause' : null);
+  };
   on('go-cpu', () => startCpu());
   on('go-how', () => show('p-how'));
   on('how-ok', () => show('p-title'));
   on('go-friends', () => {
     // rooms need a page that may open connections to other players; a preview host that blocks them says so
-    const can = !!cfg.rooms;
-    $('room-make').hidden = $('room-enter').hidden = !can;
-    if (!can) $('room-msg').textContent = 'Rooms open once the game is on its own web link. This preview plays against the CPU.';
+    paintRoom(room ? room.state() : null);
+    if (!cfg.rooms) roomMsg('Rooms open once the game is on its own web link. This preview plays against the CPU.');
     show('p-friends');
   });
-  on('friends-back', () => show('p-title'));
-  on('again', () => startCpu(session.tokens));
-  on('to-title', () => { startDemo(); show('p-title'); });
+  on('friends-back', () => { leaveRoom(); show('p-title'); });
+  on('room-host', openRoom);
+  on('room-join', () => enterRoom(cleanCode($('room-code').value)));
+  $('room-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') enterRoom(cleanCode($('room-code').value)); e.stopPropagation(); });
+  on('room-start', () => { if (room) room.start(); });
+  on('room-side', () => { if (!room) return; const s = room.state(), me = s.members[s.you]; if (me) room.setTeam(1 - me.team); });
+  on('room-copy', () => { if (room) shareRoom(); });
+  on('again', () => { if (room) room.start(); else startCpu(session.tokens); });
+  on('to-title', leaveGame);
   on('pause', () => pause(true));
   on('resume', () => pause(false));
-  on('quit', () => { startDemo(); show('p-title'); });
+  on('quit', leaveGame);
   on('sound', (e) => { audio.setOn(!audio.on); e.currentTarget.setAttribute('aria-pressed', String(audio.on)); });
-  window.addEventListener('keydown', (e) => { if (e.code === 'KeyP' || e.code === 'Escape') pause(!paused); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+  window.addEventListener('keydown', (e) => { if (e.code === 'KeyP' || e.code === 'Escape') pause(!menuOpen); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && session && !session.online) pause(true); });
 
   // squad: three token numbers and the CPU's level
   const inputs = [0, 1, 2].map((i) => $(`tok${i}`)), msg = $('squad-msg');
@@ -198,6 +334,10 @@ async function boot() {
   // models/index.json is a list of tokens whose files sit beside it, or a map of token to url
   const local = Array.isArray(listed) ? Object.fromEntries(listed.map((t) => [t, `models/${pad(t)}.glb`])) : listed;
   pool = Object.keys(local).map(Number);
+  // your three: named in the link (?squad=9382,8506,2785), else the ones you had, else this build's own, else three at random
+  const linked = parseSquad(query.get('squad'));
+  squad = linked || parseSquad(store.get('squad', null)) || parseSquad(cfg.squad) || randomTokens(3);
+  if (linked || !parseSquad(store.get('squad', null))) store.set('squad', squad);
   const low = Math.min(window.innerWidth, window.innerHeight) < 520 || query.has('low');
   scene = createScene($('view'), lib, { low, models: { local, cdn: cfg.cdn || '' } });
   hud = createHud(hudEl); controls = createControls(stage); audio = createAudio();
@@ -212,12 +352,14 @@ async function boot() {
   const want = query.has('crowd') ? Math.max(0, Math.min(20, +query.get('crowd') || 0)) : saver || query.has('lab') ? 0 : low ? 6 : 14;
   crowd = crowdTokens(want, { pool, cdn: cfg.cdn, avoid: session.tokens });
   scene.fillCrowd(crowd);
+  window.addEventListener('pagehide', () => { if (room) room.close(); });   // tell the room now, not when the connection times out
+  if (cfg.rooms && query.get('room')) { paintRoom(null); show('p-friends'); enterRoom(cleanCode(query.get('room'))); }   // came in by a friend's link
   last = performance.now();
   requestAnimationFrame(frame);
   window.__bt = {
     ready: true,
-    state: () => ({ tick: session.game.tick, points: session.game.scores[0] + session.game.scores[1], games, avatars: Math.min(6, scene.avatars), all: scene.avatars, models: scene.modelsLoaded, crowd: scene.crowdLoaded, crowdSize: scene.crowdSize, texMB: scene.textureMB(), phase: session.game.phase, me: session.me }),
-    get session() { return session; }, get scene() { return scene; },
+    state: () => ({ tick: session.game.tick, points: session.game.scores[0] + session.game.scores[1], games, avatars: Math.min(6, scene.avatars), all: scene.avatars, models: scene.modelsLoaded, crowd: scene.crowdLoaded, crowdSize: scene.crowdSize, texMB: scene.textureMB(), scores: session.game.scores.slice(), status: session.status || 'local', online: !!session.online, room: room ? room.state() : null, phase: session.game.phase, me: session.me }),
+    get session() { return session; }, get scene() { return scene; }, get room() { return room; },
   };
 }
 

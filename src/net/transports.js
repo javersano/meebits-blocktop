@@ -12,7 +12,8 @@
 // Everything else arrives, though not always in the order sent.
 import { rand } from '../sim/rng.js';
 
-function hub() {
+/** A list of listeners: on(fn) returns a function that stops listening. */
+export function hub() {
   const fns = new Set();
   return { on(fn) { fns.add(fn); return () => fns.delete(fn); }, emit(...a) { for (const fn of [...fns]) fn(...a); }, clear() { fns.clear(); } };
 }

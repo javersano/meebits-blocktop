@@ -100,6 +100,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .field input:focus { border-color: var(--heat); outline: 0; }
 .field input.bad { border-color: var(--home); }
 #squad-msg, #room-msg { min-height: 1.3em; color: var(--heat); }
+#friends-title { color: var(--chalk); letter-spacing: .04em; }
+#friends-title b { color: var(--heat); letter-spacing: .14em; font-weight: 400; }
+.sides { display: flex; gap: 10px; }
+.side { flex: 1; min-width: 0; background: rgba(11,12,17,.72); border-top: 5px solid var(--home); padding: 6px 10px 8px; }
+.side.away { border-top-color: var(--away); }
+.side h3 { margin: 0 0 2px; font-weight: 600; font-size: 13px; letter-spacing: .16em; color: var(--dim); }
+.side ul { list-style: none; margin: 0; padding: 0; font-weight: 700; font-size: 20px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.side li small { font-weight: 600; font-size: 13px; letter-spacing: .1em; color: var(--heat); margin-left: 6px; }
+.side li.cpu { color: var(--dim); font-weight: 600; }
+.side li.away { opacity: .5; }
 .final { font-family: var(--display); font-size: clamp(40px, calc(var(--u, 1vh) * 16), 84px); line-height: .9; font-variant-numeric: tabular-nums; }
 .final i { font-style: normal; color: var(--dim); }
 #turn { position: absolute; right: 10px; bottom: 10px; font-weight: 700; font-size: 13px; letter-spacing: .12em; background: var(--heat); color: var(--ink); padding: 4px 10px; }
@@ -173,27 +183,34 @@ button { font: inherit; color: inherit; cursor: pointer; }
     </section>
 
     <section class="panel" id="p-friends" hidden>
-      <h2>FRIENDS</h2>
-      <p id="room-msg"></p>
-      <div class="row" id="room-make">
-        <button class="slab go" id="room-host" type="button"><span>START A ROOM</span></button>
-      </div>
-      <div class="row" id="room-enter">
-        <label class="field" for="room-code">ROOM CODE<input id="room-code" maxlength="5" autocomplete="off" autocapitalize="characters" style="width:120px"></label>
-        <button class="slab" id="room-join" type="button"><span>JOIN</span></button>
+      <h2 id="friends-title">FRIENDS</h2>
+      <div id="room-entry">
+        <p>One of you starts a room. Everyone else joins with its code. Up to six play; the CPU fills the rest.</p>
+        <div class="row"><button class="slab go" id="room-host" type="button"><span>START A ROOM</span></button></div>
+        <div class="row">
+          <label class="field" for="room-code">ROOM CODE<input id="room-code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" style="width:120px"></label>
+          <button class="slab" id="room-join" type="button"><span>JOIN</span></button>
+        </div>
       </div>
       <div id="lobby" hidden>
-        <p>Room <b id="room-name"></b>. Send your friends this code, or the link.</p>
-        <div class="row"><button class="slab quiet" id="room-copy" type="button"><span>COPY LINK</span></button></div>
-        <p id="room-list"></p>
-        <div class="row"><button class="slab go" id="room-start" type="button"><span>TIP OFF</span></button></div>
+        <div class="sides">
+          <div class="side home"><h3>HOME</h3><ul id="side0"></ul></div>
+          <div class="side away"><h3>AWAY</h3><ul id="side1"></ul></div>
+        </div>
+        <div class="row">
+          <button class="slab go" id="room-start" type="button"><span>TIP OFF</span></button>
+          <button class="slab quiet" id="room-side" type="button"><span>SWITCH SIDES</span></button>
+          <button class="slab quiet" id="room-copy" type="button"><span>SHARE LINK</span></button>
+        </div>
       </div>
+      <p id="room-msg" role="status"></p>
       <div class="row"><button class="slab quiet" id="friends-back" type="button"><span>BACK</span></button></div>
     </section>
 
     <section class="panel" id="p-over" hidden>
       <h2 id="over-title">GAME</h2>
       <div class="final"><span id="f0">21</span><i> · </i><span id="f1">0</span></div>
+      <p id="over-note"></p>
       <div class="row">
         <button class="slab go" id="again" type="button"><span>RUN IT BACK</span></button>
         <button class="slab quiet" id="to-title" type="button"><span>MENU</span></button>
@@ -201,17 +218,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
     </section>
 
     <section class="panel" id="p-pause" hidden>
-      <h2>PAUSED</h2>
+      <h2 id="pause-title">PAUSED</h2>
       <div class="row">
         <button class="slab go" id="resume" type="button"><span>RESUME</span></button>
         <button class="slab quiet" id="sound" type="button" aria-pressed="true"><span>SOUND</span></button>
-        <button class="slab quiet" id="quit" type="button"><span>QUIT</span></button>
+        <button class="slab quiet" id="quit" type="button"><span id="quit-label">QUIT</span></button>
       </div>
     </section>
     <div id="turn" hidden>TURN YOUR PHONE SIDEWAYS</div>
   </div>
 </div>
-<script>window.BLOCKTOP = { cdn: "%CDN%" };</script>
+<script>window.BLOCKTOP = { cdn: "%CDN%", rooms: %ROOMS%, squad: [%SQUAD%] };</script>
 <script type="module" src="game.js"></script>
 </body>
 </html>

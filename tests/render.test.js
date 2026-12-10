@@ -156,3 +156,12 @@ test('crowd Meebits are all different, never one of the players, and come from t
   assert.deepEqual(crowdTokens(14, { cdn: '', pool: [9382, 8506, 2785, 11, 12, 13], avoid, rnd }), [], 'a small pack has none to spare');
   assert.deepEqual(crowdTokens(0, { cdn: 'x', pool, avoid, rnd }), []);
 });
+
+import { parseSquad } from '../src/render/avatar.js';
+
+test('a squad is three different Meebits, however it is written; anything else is no squad', () => {
+  assert.deepEqual(parseSquad('9382,8506,2785'), [9382, 8506, 2785]);
+  assert.deepEqual(parseSquad(' 12, 00034 ,20000 '), [12, 34, 20000]);
+  assert.deepEqual(parseSquad([1, 2, 3]), [1, 2, 3]);
+  for (const bad of ['', null, undefined, '1,2', '1,2,3,4', '1,1,2', '0,1,2', '1,2,20001', '1,2,x', '1.5,2,3', [1, 2], [1, 2, '3x'], {}, 7]) assert.equal(parseSquad(bad), null, `${JSON.stringify(bad)} is not a squad`);
+});

@@ -18,11 +18,37 @@ node tools/serve.mjs    # http://127.0.0.1:8080
 `node build.mjs --no-cdn` builds a page that never leaves its own origin and plays only the models in
 `public/models`. Fill that folder with `node tools/fetch-models.mjs 9382 8506 2785` or `--random 30`.
 
-`npm test` runs the simulation, bot, pose and rig tests. `node tools/shoot.mjs --query "demo=1&speed=3"`
-opens the build in headless Chrome, fails on console errors, and saves screenshots.
+A Meebit's model is light on triangles but ships about 25 texture maps at up to 1024 px, roughly
+100 MB on the graphics card. The loader cuts them to what the screen can show before upload
+(`detailFor` in `src/render/avatar.js`): six players take about 25 MB on a phone, 170 MB on a big screen.
+
+Other build switches: `--no-rooms` leaves out online rooms (for hosts that block connections between
+players), `--squad 9382,8506,2785` sets the three a new visitor starts with (otherwise three at random).
+
+`npm test` runs the simulation, bot, pose, rig, netcode and room tests. Two browser checks drive the
+build in headless Chrome and fail on console errors:
+
+```bash
+node tools/shoot.mjs --query "demo=1&speed=3" --min-models 6 --min-crowd 6 --max-tex-mb 60   # one page, with screenshots
+node tools/room-check.mjs --secs 30    # one page hosts, another joins through a broker on this machine
+```
 
 Useful page parameters: `?demo=1` bots only, `?play=1` straight into a game, `?speed=4` fast-forward,
-`?seed=7` a repeatable game, `?lab=0` to `?lab=3` every move frozen mid-action.
+`?seed=7` a repeatable game, `?squad=9382,8506,2785` your three, `?room=ABCD` join a room,
+`?crowd=0` no Meebits at the fence, `?lab=0` to `?lab=3` every move frozen mid-action.
+
+## Playing with friends
+
+One player starts a room and shares its four-character code or link; up to six play and the CPU fills
+the rest. The host's device runs the game. Every other device runs the same simulation a few ticks
+ahead of the host on its own inputs, stamped with the tick they were played on, and rewinds to the
+host's state twenty times a second. So your own Meebit answers at once, and the host plays each input
+on the tick you played it. If a player drops, a bot takes his Meebits until he is back.
+
+Devices connect to each other directly over WebRTC. A broker only introduces them: PeerJS's public
+one by default, or your own (`window.BLOCKTOP.broker = { host, port, path, secure }`). The game stops
+while the host's tab is in the background, and ends if the host leaves: there is no host migration.
+A snapshot is the whole game state, about 45 KB a second to each guest.
 
 ## How it is put together
 
@@ -30,7 +56,8 @@ Useful page parameters: `?demo=1` bots only, `?play=1` straight into a game, `?s
 |---|---|
 | `src/sim` | The game: a deterministic 60 Hz simulation in plain JS. Humans and bots feed it the same input frames. |
 | `src/anim` | Poses in the kit's terms (each bone's turn from the T-pose). Bailey's clips, two-bone IK, the move library. |
-| `src/render` | Three.js: Meebit avatars with a block stand-in while a model loads, the court, camera, HUD. |
+| `src/render` | Three.js: Meebit avatars with a block stand-in while a model loads, Meebits in the crowd, the court, camera, HUD. |
+| `src/net` | Rooms: the wire format, host and guest sessions, the lobby, and transports (in memory for tests, PeerJS for the site). |
 | `src/input`, `src/audio` | Touch, keyboard and gamepad; synthesized sound and beat. |
 | `docs/superpowers` | The design and the build plan. |
 

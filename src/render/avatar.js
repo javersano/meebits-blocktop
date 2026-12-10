@@ -12,6 +12,12 @@ const TIMEOUT_MS = 15000;
 
 export const validToken = (t) => Number.isInteger(t) && t >= FIRST_TOKEN && t <= LAST_TOKEN;
 export const pad = (t) => String(t).padStart(5, '0');
+/** Three different token numbers from an array or from text like "9382,8506,2785"; null for anything else. */
+export function parseSquad(v) {
+  const parts = Array.isArray(v) ? v : typeof v === 'string' ? v.split(',') : [];
+  const out = parts.map((x) => (typeof x === 'number' ? x : /^\s*\d{1,5}\s*$/.test(x) ? +x : NaN));
+  return out.length === 3 && out.every(validToken) && new Set(out).size === 3 ? out : null;
+}
 
 /**
  * How much texture a Meebit carries here. A model is light on triangles (about 5,000) but ships some 25

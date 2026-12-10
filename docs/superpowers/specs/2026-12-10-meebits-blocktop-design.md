@@ -88,11 +88,14 @@ Justin chose 3v3 full court and the real-3D, NBA Street direction. The stack is 
   clips drive locomotion and celebrations. Basketball moves are authored ball-first: a ball path
   for each action, hands placed on it by two-bone IK, body curves on top.
 - `src/render`: Three.js. Meebit GLB avatar with a block stand-in while a model loads or if it
-  cannot. Court built from boxes to sit with the voxel characters. AgX tone mapping and a warm
+  cannot. Real Meebits also stand in the crowd outside the cage (added at Justin's request), and
+  every model's textures are cut to the screen's needs before upload. Court built from boxes to sit with the voxel characters. AgX tone mapping and a warm
   low sun, after the kit's house look. Sideline camera that tracks the ball.
-- `src/net`: host-authoritative. Clients send inputs, the host sends snapshots at 20 Hz, clients
-  interpolate and predict their own movement. Transport is swappable: loopback for tests, PeerJS
-  (WebRTC) for the site.
+- `src/net`: host-authoritative. Clients send inputs, the host sends snapshots at 20 Hz. As built,
+  each client predicts the whole game, not only its own player: it runs the same simulation a few
+  ticks ahead of the host on tick-stamped inputs and rewinds to every snapshot (decided during
+  Task 6; the first draft of this line said "interpolate and predict their own movement").
+  Transport is swappable: loopback for tests, PeerJS (WebRTC) for the site.
 - Phones play in landscape. A portrait viewport renders rotated a quarter turn.
 - Sound is synthesized in WebAudio. No audio files.
 
