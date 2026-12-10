@@ -5,7 +5,8 @@
 // Kit format: per frame, 25 bones as [w, x, y, z] world-space turns from the T-pose in Blender
 // axes (Z up, facing -Y), plus pelvis_offset in metres. We convert to glTF axes (Y up, facing +Z):
 // quaternion (w,x,y,z) -> (x, z, -y, w), vector (x,y,z) -> (x, z, -y), and store int16.
-// Output: public/assets/motions.bin (Int16) and public/assets/motions.json (index).
+// Output: public/assets/motions.json: the index, with the Int16 frames as base64 in `data`, so the
+// whole library is one plain JSON file any static host will serve.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,6 +60,6 @@ const all = new Int16Array(cursor);
 let at = 0;
 for (const c of chunks) { all.set(c, at); at += c.length; }
 fs.mkdirSync(outDir, { recursive: true });
-fs.writeFileSync(path.join(outDir, 'motions.bin'), Buffer.from(all.buffer));
+index.data = Buffer.from(all.buffer).toString('base64');
 fs.writeFileSync(path.join(outDir, 'motions.json'), JSON.stringify(index));
 console.log(`packed ${Object.keys(CLIPS).length} clips, ${(all.byteLength / 1024).toFixed(0)} KB`);

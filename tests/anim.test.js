@@ -7,10 +7,7 @@ import { qaxis } from '../src/anim/qmath.js';
 
 const near = (a, b, eps = 1e-3) => Math.abs(a - b) <= eps;
 const vec = (arr, i) => [arr[i * 3], arr[i * 3 + 1], arr[i * 3 + 2]];
-const lib = () => loadMotions(
-  new Uint8Array(fs.readFileSync(new URL('../public/assets/motions.bin', import.meta.url))).buffer,
-  JSON.parse(fs.readFileSync(new URL('../public/assets/motions.json', import.meta.url), 'utf8')),
-);
+const lib = () => loadMotions(JSON.parse(fs.readFileSync(new URL('../public/assets/motions.json', import.meta.url), 'utf8')));
 
 test('body type comes from shoulder-to-wrist length', () => {
   assert.equal(bodyTypeFromArm(0.37), 'male');

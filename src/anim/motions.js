@@ -1,11 +1,14 @@
-// Bailey's motions, as packed by tools/pack-motions.mjs: one Int16 block, 25 quaternions and a
-// pelvis offset per frame, already in character space.
+// Bailey's motions, as packed by tools/pack-motions.mjs: 25 quaternions and a pelvis offset per
+// frame as Int16, already in character space, carried as base64 inside one JSON file.
 import { NB } from './skeleton.js';
 
 const MM = 1 / 10000;
 
-export function loadMotions(buf, index) {
-  return { index, data: new Int16Array(buf), stride: index.stride };
+/** packed: the parsed motions.json. */
+export function loadMotions(packed) {
+  const bin = atob(packed.data), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return { index: packed, data: new Int16Array(bytes.buffer), stride: packed.stride };
 }
 
 const entry = (lib, name, type) => {

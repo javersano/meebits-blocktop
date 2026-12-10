@@ -11,10 +11,7 @@ import { skeletonOf } from '../tools/glb-rest.mjs';
 
 const dir = new URL('../public/models/', import.meta.url);
 const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.glb')) : [];
-const lib = loadMotions(
-  new Uint8Array(fs.readFileSync(new URL('../public/assets/motions.bin', import.meta.url))).buffer,
-  JSON.parse(fs.readFileSync(new URL('../public/assets/motions.json', import.meta.url), 'utf8')),
-);
+const lib = loadMotions(JSON.parse(fs.readFileSync(new URL('../public/assets/motions.json', import.meta.url), 'utf8')));
 
 test('every fetched Meebit binds, and poses land where FK says', { skip: files.length === 0 && 'no models in public/models' }, () => {
   const pose = newPose(), out = new Float32Array(NB * 3), v = new Vector3(), types = new Set();

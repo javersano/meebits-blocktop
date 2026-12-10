@@ -8,10 +8,7 @@ import { qmul } from '../src/anim/qmath.js';
 import { buildStandin } from '../src/render/standin.js';
 import { bindRig } from '../src/render/rigbind.js';
 
-const lib = loadMotions(
-  new Uint8Array(fs.readFileSync(new URL('../public/assets/motions.bin', import.meta.url))).buffer,
-  JSON.parse(fs.readFileSync(new URL('../public/assets/motions.json', import.meta.url), 'utf8')),
-);
+const lib = loadMotions(JSON.parse(fs.readFileSync(new URL('../public/assets/motions.json', import.meta.url), 'utf8')));
 const worldPos = (o) => o.getWorldPosition(new THREE.Vector3());
 const worldQuat = (o) => o.getWorldQuaternion(new THREE.Quaternion());
 

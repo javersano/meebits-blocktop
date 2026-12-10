@@ -11,18 +11,18 @@ export const HEAD_JOINT = 1.44;
 const TIMEOUT_MS = 15000;
 
 export const validToken = (t) => Number.isInteger(t) && t >= FIRST_TOKEN && t <= LAST_TOKEN;
-const pad = (t) => String(t).padStart(5, '0');
+export const pad = (t) => String(t).padStart(5, '0');
 
 let loader = null;
 const getLoader = () => (loader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder));
 
 /**
- * Where a Meebit's model may be: copies shipped with the game first (public/models/index.json lists
- * them), then the MeebCo CDN when the page is allowed to reach it.
+ * Where a Meebit's model may be: a copy shipped with the game first (`local` maps token to url),
+ * then the MeebCo CDN when the page is allowed to reach it.
  */
-export function modelUrls(token, { local = [], cdn = '' } = {}) {
+export function modelUrls(token, { local = {}, cdn = '' } = {}) {
   const urls = [];
-  if (local.includes(token)) urls.push(`models/${pad(token)}.glb`);
+  if (local[token]) urls.push(local[token]);
   if (cdn) urls.push(cdn.replace('{token}', pad(token)));
   return urls;
 }

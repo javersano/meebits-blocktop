@@ -7,7 +7,7 @@ import { createScene } from './render/scene.js';
 import { createHud } from './render/hud.js';
 import { createControls } from './input/controls.js';
 import { createAudio } from './audio/audio.js';
-import { validToken, LAST_TOKEN } from './render/avatar.js';
+import { validToken, pad, LAST_TOKEN } from './render/avatar.js';
 
 const cfg = window.BLOCKTOP || {}, query = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
@@ -163,6 +163,7 @@ const LAB = [
 ];
 function lab(page) {
   const turn = +query.get('face') || 0.5;
+  if (query.get('lab') === 'roster') return roster();
   const players = LAB[page % LAB.length].map(([st, has, o], id) => ({ id, team: 0, token: squad[id % 3], x: -5 + id * 2, z: 1.5, y: 0, vx: 0, vz: 0, face: turn, st, t: 0, v: 0, dur: 0.6, rel: 0, tb: 0, turbo: 1, has, ...o }));
   const game = { players, ball: { st: 'loose', holder: -1, x: 0, y: 0.12, z: 0, vx: 0, vz: 0 }, scores: [0, 0], heat: [0, 0], heated: [0, 0], poss: 0, phase: 'live', shotClock: 20, tick: 0, events: [] };
   game.lab = players.map((p) => ({ ...game, ball: { st: p.has ? 'held' : 'loose', holder: p.has ? p.id : -1 } }));
@@ -174,14 +175,27 @@ function lab(page) {
   hudEl.hidden = true;
 }
 
+/** ?lab=roster&page=0: the models shipped with this build, twelve to a page, standing in a row. */
+function roster() {
+  const from = (+query.get('page') || 0) * 12, shown = pool.slice(from, from + 12);
+  const players = shown.map((token, id) => ({ id, team: id % 2, token, x: -7.7 + id * 1.4, z: 2.5, y: 0, vx: 0, vz: 0, face: 0, st: 'free', t: 0, v: 0, dur: 0.6, rel: 0, tb: 0, turbo: 1 }));
+  const game = { players, ball: { st: 'loose', holder: -1, x: 0, y: 0.12, z: 6, vx: 0, vz: 0 }, scores: [0, 0], heat: [0, 0], heated: [0, 0], poss: -1, phase: 'live', shotClock: 20, tick: 0, events: [] };
+  game.lab = players.map(() => game);
+  session = { game, demo: true, team: -1, me: -1, tokens: shown, advance() { game.tick++; }, drain() {}, close() {} };
+  view = Object.create(game); acc = 0;
+  scene.setPlayers(players.map((p) => ({ token: p.token, team: p.team })));
+  hudEl.hidden = true;
+}
+
 async function boot() {
-  const [bin, index, local] = await Promise.all([
-    fetch('assets/motions.bin').then((r) => r.arrayBuffer()),
+  const [packed, listed] = await Promise.all([
     fetch('assets/motions.json').then((r) => r.json()),
     fetch('models/index.json').then((r) => (r.ok ? r.json() : [])).catch(() => []),
   ]);
-  const lib = loadMotions(bin, index);
-  pool = local;
+  const lib = loadMotions(packed);
+  // models/index.json is a list of tokens whose files sit beside it, or a map of token to url
+  const local = Array.isArray(listed) ? Object.fromEntries(listed.map((t) => [t, `models/${pad(t)}.glb`])) : listed;
+  pool = Object.keys(local).map(Number);
   const low = Math.min(window.innerWidth, window.innerHeight) < 520 || query.has('low');
   scene = createScene($('view'), lib, { low, models: { local, cdn: cfg.cdn || '' } });
   hud = createHud(hudEl); controls = createControls(stage); audio = createAudio();
@@ -189,13 +203,13 @@ async function boot() {
   for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => audio.unlock(), { passive: true });
   wireMenus(); layout();
   window.addEventListener('resize', layout);
-  $('boot-msg').textContent = local.length || cfg.cdn ? '' : 'This preview has no Meebit models with it, so the players are block stand-ins on the Meebit skeleton.';
+  $('boot-msg').textContent = pool.length || cfg.cdn ? '' : 'This preview has no Meebit models with it, so the players are block stand-ins on the Meebit skeleton.';
   if (query.has('lab')) { lab(+query.get('lab') || 0); show(null); } else if (query.has('play')) startCpu(); else { startDemo(); if (query.has('demo')) show(null); }
   last = performance.now();
   requestAnimationFrame(frame);
   window.__bt = {
     ready: true,
-    state: () => ({ tick: session.game.tick, points: session.game.scores[0] + session.game.scores[1], games, avatars: scene.avatars, models: scene.modelsLoaded, phase: session.game.phase, me: session.me }),
+    state: () => ({ tick: session.game.tick, points: session.game.scores[0] + session.game.scores[1], games, avatars: Math.min(6, scene.avatars), all: scene.avatars, models: scene.modelsLoaded, phase: session.game.phase, me: session.me }),
     get session() { return session; }, get scene() { return scene; },
   };
 }
