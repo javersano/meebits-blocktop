@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, controlled, rimOf, shotChance } from '../src/sim/sim.js';
+import { createGame, step, controlled, rimOf, shotChance, NEUTRAL } from '../src/sim/sim.js';
 import { TICK, BOUND_X, BOUND_Z, P, SHOT, WIN, SHOT_CLOCK, BALL_R } from '../src/sim/constants.js';
 
 const inp = (o = {}) => ({ mx: 0, mz: 0, shoot: 0, pass: 0, trick: 0, ...o });
@@ -226,4 +226,22 @@ test('a standing player is not shoved along by someone running into him', () => 
   run(g, 1.5, () => [inp({ mx: 1 })]);
   assert.ok(Math.abs(g.players[0].x) < 0.05, `the standing player moved to ${g.players[0].x}`);
   assert.ok(g.players[3].x < g.players[0].x - 2 * P.R + 0.02, 'and the runner did not pass through him');
+});
+
+test('a controller that is switched off leaves his Meebit to the bots', () => {
+  const g = createGame({ seed: 4, tokens: [1, 2, 3, 4, 5, 6], controllers: [{ team: 0, mode: 'lock', player: 1 }, { team: 1, mode: 'team' }] });
+  const asked = new Set();
+  const bot = (gg, id) => { asked.add(id); return NEUTRAL; };
+  step(g, [NEUTRAL, NEUTRAL], bot);
+  assert.equal(g.players[1].ctrl, 0);
+  assert.ok(g.players.some((p) => p.ctrl === 1), 'the team controller drives someone');
+  assert.ok(!asked.has(1));
+  g.controllers[0].off = true; g.controllers[1].off = true; asked.clear();
+  step(g, [{ ...NEUTRAL, mx: 1 }, { ...NEUTRAL, mx: 1 }], bot);
+  assert.ok(g.players.every((p) => p.ctrl === -1), 'nobody waits on a controller that is off');
+  assert.equal(asked.size, 6, 'the bots are asked for all six');
+  g.controllers[0].off = false; g.controllers[1].off = false;
+  step(g, [NEUTRAL, NEUTRAL], bot);
+  assert.equal(g.players[1].ctrl, 0, 'switched back on, he has his Meebit again');
+  assert.ok(g.players.some((p) => p.ctrl === 1));
 });

@@ -258,3 +258,6 @@ export function botInput(g, id, skill = 0.6) {
   else defend(g, p, m, out, skill);
   return out;
 }
+
+/** Give every player his bot memory now, so the game state has one shape from the first tick. Returns the game. */
+export function primeBots(g) { for (const p of g.players) mem(p); return g; }

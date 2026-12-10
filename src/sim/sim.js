@@ -21,7 +21,7 @@ const START = [[-1.2, 0], [-3.6, -4], [-3.6, 4], [2.4, 0], [5, -3.4], [5, 3.4]];
 /**
  * tokens: six Meebit token numbers, team 0 then team 1.
  * controllers: one per human. mode 'lock' ties him to `player`; mode 'team' moves him to whoever
- * on his team has the ball, or is guarding it.
+ * on his team has the ball, or is guarding it. A controller with `off` set drives nobody.
  */
 export function createGame({ seed = 1, tokens = [1, 2, 3, 4, 5, 6], controllers = [] } = {}) {
   const g = {
@@ -46,7 +46,7 @@ export function createGame({ seed = 1, tokens = [1, 2, 3, 4, 5, 6], controllers 
     });
   }
   for (const c of controllers) {
-    g.controllers.push({ team: c.team, mode: c.mode, player: c.mode === 'lock' ? c.player : -1, pend: -1, pendT: 0, ...source() });
+    g.controllers.push({ team: c.team, mode: c.mode, player: c.mode === 'lock' ? c.player : -1, pend: -1, pendT: 0, off: false, ...source() });
   }
   updateMarks(g);
   return g;
@@ -81,6 +81,7 @@ function wanted(g, c) {
 function assignControllers(g, dt) {
   for (const p of g.players) p.ctrl = -1;
   g.controllers.forEach((c, i) => {
+    if (c.off) { if (c.mode === 'team') { c.player = -1; c.pend = -1; } return; }   // his player goes to the bots
     if (c.mode === 'team') {
       const [want, now] = wanted(g, c);
       if (want >= 0 && want !== c.player) {
