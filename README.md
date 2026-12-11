@@ -1,10 +1,18 @@
-# Meebits Blocktop
+# Meebits Games
 
-3 on 3, full court street ball in the browser, with Meebits as the players. "Blocktop" is a working title.
+Two games with Meebits, in the browser, behind one front page:
 
-Built on [MeebCo's meebits-kit](https://github.com/MeebCo/meebits-kit): the same CDN models, the same
-skeleton, and Bailey's motions for every run, idle and celebration. The basketball moves are made in
-code on that rig, the hands placed on the ball by IK.
+- **Blocktop** (this folder): 3 on 3, full court street ball. "Blocktop" is a working title.
+- **Chess** ([`chess/`](chess/README.md)): Suits vs Skulls, 32 real Meebits, a fight for every species.
+
+`node tools/build-site.mjs` puts the whole site in `_site/`: the front page (`site/index.html`), `blocktop/`
+and `chess/`. `node tools/site-check.mjs` opens all three in headless Chrome. `npm test` runs both games' tests.
+
+Both are built on [MeebCo's meebits-kit](https://github.com/MeebCo/meebits-kit): the same CDN models, the same
+skeleton, and Bailey's motions for every run, idle and celebration. The moves of each game are made in
+code on that rig.
+
+The rest of this page is about Blocktop.
 
 ## Run it
 

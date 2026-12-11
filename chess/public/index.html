@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0c0d12">
+<title>Meebits Chess</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2315161b'/%3E%3Crect width='8' height='8' fill='%23f2b632'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%23e5383b'/%3E%3C/svg%3E">
+<style>
+  @font-face { font-family: "Bungee"; src: url(assets/fonts/bungee-latin-400-normal.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: "Barlow Condensed"; font-weight: 500; src: url(assets/fonts/barlow-condensed-latin-500-normal.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url(assets/fonts/barlow-condensed-latin-600-normal.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url(assets/fonts/barlow-condensed-latin-700-normal.woff2) format("woff2"); font-display: swap; }
+  :root { --bg: #0c0d12; --ink: #f6efe0; --dim: #9aa0ad; --gold: #f2b632; --red: #e5383b; --teal: #3fe0c5; --panel: rgba(17, 18, 25, .88); --line: rgba(246, 239, 224, .14);
+    --ui: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif; --show: "Bungee", "Arial Black", Impact, sans-serif; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--ui); -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .bar { position: fixed; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: 8px max(12px, env(safe-area-inset-left)) 8px max(12px, env(safe-area-inset-right)); background: linear-gradient(var(--fade)); pointer-events: none; z-index: 2; }
+  .bar > * { pointer-events: auto; }
+  #top { top: 0; padding-top: max(8px, env(safe-area-inset-top)); --fade: to bottom, rgba(12, 13, 18, .92), rgba(12, 13, 18, 0); min-height: 52px; }
+  #bottom { bottom: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); --fade: to top, rgba(12, 13, 18, .94) 55%, rgba(12, 13, 18, 0); justify-content: center; gap: 8px; }
+  #turn { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 19px; letter-spacing: .09em; text-transform: uppercase; white-space: nowrap; }
+  #turn i { width: 15px; height: 15px; border-radius: 50%; border: 3px solid var(--gold); background: #f3ecdc; flex: none; transition: all .25s; }
+  #turn.b i { border-color: var(--red); background: #15161b; }
+  #turn small { font-size: 15px; font-weight: 600; color: var(--dim); letter-spacing: .07em; }
+  #turn.alert small { color: var(--red); }
+  #last { margin-left: auto; font-size: 16px; font-weight: 600; color: var(--dim); letter-spacing: .04em; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #last b { color: var(--ink); font-weight: 700; }
+  #bottom button { flex: 1 1 0; max-width: 150px; height: 46px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font-weight: 700; font-size: 17px; letter-spacing: .12em; text-transform: uppercase; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: transform .08s, opacity .2s, background .2s; }
+  #bottom button:active { transform: scale(.95); }
+  #bottom button:disabled { opacity: .35; }
+  #bottom button.on { background: var(--ink); color: #15161b; }
+  #toast { position: fixed; left: 50%; top: 20%; transform: translate(-50%, -50%) scale(.8); font-family: var(--show); font-size: clamp(34px, 9vw, 64px); letter-spacing: .04em; color: var(--ink); text-shadow: 0 3px 0 var(--red), 0 8px 26px rgba(0, 0, 0, .7); opacity: 0; pointer-events: none; z-index: 3; transition: opacity .18s, transform .18s; white-space: nowrap; }
+  #toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .sheet { position: fixed; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); background: radial-gradient(ellipse at center, rgba(12, 13, 18, .62), rgba(12, 13, 18, .9)); overflow-y: auto; }
+  .sheet.open { display: flex; }
+  .card { width: min(430px, 100%); margin: auto; display: flex; flex-direction: column; gap: 12px; }
+  h1 { margin: 0; font-family: var(--show); font-weight: 400; text-transform: uppercase; font-size: clamp(38px, 11.5vw, 58px); line-height: .92; letter-spacing: .01em; text-shadow: 0 4px 0 #15161b, 0 5px 0 var(--gold); }
+  h1 span { display: block; color: var(--gold); }
+  .tag { margin: 2px 0 4px; font-size: 18px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+  .tag b { color: var(--gold); } .tag em { color: var(--red); font-style: normal; font-weight: 700; }
+  .go { display: block; width: 100%; padding: 13px 16px; border-radius: 14px; background: var(--ink); color: #15161b; font-weight: 700; font-size: 22px; letter-spacing: .1em; text-transform: uppercase; text-align: left; transition: transform .08s; }
+  .go small { display: block; font-size: 14px; font-weight: 600; letter-spacing: .08em; opacity: .62; margin-top: 1px; }
+  .go:active { transform: scale(.98); }
+  .go.gold { background: var(--gold); } .go.ghost { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row > label { flex: none; width: 74px; font-size: 15px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  .seg { flex: 1; display: flex; background: var(--panel); border: 1px solid var(--line); border-radius: 11px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; height: 36px; border-radius: 8px; font-weight: 700; font-size: 16px; letter-spacing: .09em; text-transform: uppercase; color: var(--dim); transition: background .15s, color .15s; }
+  .seg button.on { background: var(--ink); color: #15161b; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 9px; }
+  .fine { font-size: 14px; font-weight: 500; letter-spacing: .04em; color: var(--dim); line-height: 1.35; margin: 0; }
+  #cast table { width: 100%; border-collapse: collapse; font-size: 17px; font-weight: 600; letter-spacing: .03em; }
+  #cast th { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); font-weight: 600; text-align: left; padding: 0 0 6px; }
+  #cast td { padding: 7px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  #cast td:first-child { width: 34%; } #cast td small { display: block; color: var(--dim); font-size: 14px; }
+  #cast .w { color: var(--gold); } #cast .k { color: #ff8d8f; }
+  #promo .card { width: min(340px, 100%); }
+  #promo .go { display: flex; align-items: center; gap: 12px; }
+  #promo canvas { width: 38px; height: 38px; flex: none; }
+  #over { background: none; align-items: flex-end; pointer-events: none; padding-bottom: calc(max(10px, env(safe-area-inset-bottom)) + 62px); z-index: 4; }
+  #over .card { pointer-events: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; gap: 10px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); margin-bottom: 0; }
+  #over h2 { margin: 0; font-family: var(--show); font-weight: 400; text-transform: uppercase; font-size: clamp(26px, 7.5vw, 38px); line-height: 1; text-shadow: 0 3px 0 #15161b, 0 4px 0 var(--red); }
+  #over p { margin: -4px 0 2px; font-size: 19px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+  #over .go { padding: 10px 14px; font-size: 19px; text-align: center; }
+  #load { position: fixed; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 62px); transform: translateX(-50%); font-size: 14px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 5px 12px; z-index: 2; pointer-events: none; transition: opacity .5s; white-space: nowrap; }
+  #load.hide { opacity: 0; }
+  @media (max-height: 460px) { .card { gap: 8px; } h1 { font-size: 34px; } .go { padding: 9px 14px; font-size: 19px; } .tag { font-size: 15px; margin: 0; } #bottom button { height: 40px; } #menu .card { width: min(720px, 100%); display: grid; grid-template-columns: 1fr 1fr; align-items: start; } #menu .head, #menu .foot { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div class="bar" id="top">
+  <div id="turn"><i></i><span id="turn-name">Suits</span><small id="turn-note">to move</small></div>
+  <div id="last"></div>
+</div>
+<div id="toast"></div>
+<div id="load" class="hide"></div>
+<div class="bar" id="bottom">
+  <button id="b-undo">Undo</button>
+  <button id="b-flip">Flip</button>
+  <button id="b-top">Top</button>
+  <button id="b-menu">Menu</button>
+</div>
+
+<div class="sheet open" id="menu">
+  <div class="card">
+    <div class="head">
+      <h1>Meebits <span>Chess</span></h1>
+      <p class="tag"><b>Suits</b> vs <em>Skulls</em> · 32 real Meebits</p>
+    </div>
+    <div class="box">
+      <button class="go gold" id="m-cpu">Play the computer<small>It answers as the other side</small></button>
+      <div class="row"><label>Level</label><div class="seg" id="s-level"><button data-v="rookie">Rookie</button><button data-v="club">Club</button><button data-v="shark">Shark</button></div></div>
+      <div class="row"><label>You are</label><div class="seg" id="s-human"><button data-v="w">Suits</button><button data-v="b">Skulls</button></div></div>
+    </div>
+    <div class="box">
+      <button class="go" id="m-two">Two players<small>One screen, pass it across</small></button>
+      <div class="row"><label>Fights</label><div class="seg" id="s-fights"><button data-v="full">Full</button><button data-v="quick">Quick</button><button data-v="off">Off</button></div></div>
+      <div class="row"><label>Badges</label><div class="seg" id="s-badges"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
+      <div class="row"><label>Sound</label><div class="seg" id="s-sound"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
+    </div>
+    <div class="foot row">
+      <button class="go ghost" id="m-cast" style="flex:1">The cast</button>
+      <button class="go ghost" id="m-back" style="flex:1; display:none">Back to the game</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="cast">
+  <div class="card">
+    <div class="box">
+      <table>
+        <thead><tr><th>Piece</th><th class="w">Suits</th><th class="k">Skulls</th></tr></thead>
+        <tbody id="cast-rows"></tbody>
+      </table>
+      <p class="fine">Every piece is a real Meebit that owns its side's outfit: a Suit, or a Skull Tee. Suits move first. The rarer the species, the bigger the piece: only five Dissected exist, and two of them are the kings.</p>
+    </div>
+    <button class="go ghost" id="cast-close">Close</button>
+  </div>
+</div>
+
+<div class="sheet" id="promo">
+  <div class="card">
+    <p class="tag" style="text-align:center">Your pawn made it. Who steps in?</p>
+    <div id="promo-list" style="display:flex; flex-direction:column; gap:8px"></div>
+  </div>
+</div>
+
+<div class="sheet" id="over">
+  <div class="card">
+    <h2 id="over-title">Checkmate</h2>
+    <p id="over-note">Suits win</p>
+    <div class="row"><button class="go gold" id="o-again" style="flex:1">Play again</button><button class="go ghost" id="o-menu" style="flex:1">Menu</button></div>
+  </div>
+</div>
+
+<script>window.MEEBITS_CHESS = { cdn: "%CDN%" };</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

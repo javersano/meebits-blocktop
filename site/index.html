@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0d12">
+<title>Meebits Games</title>
+<meta name="description" content="Two games with Meebits, in the browser: Blocktop, 3 on 3 street ball, and Chess, Suits vs Skulls.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2314161d'/%3E%3Crect width='8' height='16' fill='%23ff5a36'/%3E%3Crect x='8' y='0' width='4' height='4' fill='%23f2b632'/%3E%3Crect x='12' y='4' width='4' height='4' fill='%23f2b632'/%3E%3Crect x='8' y='8' width='4' height='4' fill='%23f2b632'/%3E%3Crect x='12' y='12' width='4' height='4' fill='%23f2b632'/%3E%3C/svg%3E">
+<script>
+  // Links made when the basketball game lived at this address (a room, a squad) still open it.
+  if (/[?&](room|squad|seed|crowd|demo)=/.test(location.search)) location.replace('blocktop/' + location.search);
+</script>
+<style>
+  @font-face { font-family: "Bungee"; src: url(chess/assets/fonts/bungee-latin-400-normal.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url(chess/assets/fonts/barlow-condensed-latin-600-normal.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url(chess/assets/fonts/barlow-condensed-latin-700-normal.woff2) format("woff2"); font-display: swap; }
+  :root { --ink: #f6efe0; --night: #0c0d12; --orange: #ff5a36; --gold: #f2b632; --red: #e5383b;
+    --ui: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif; --show: "Bungee", "Arial Black", Impact, sans-serif; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink); font-family: var(--ui); }
+  main { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  .door { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px;
+    padding: 22px max(22px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+    color: inherit; text-decoration: none; transition: flex-grow .35s cubic-bezier(.2, .8, .2, 1); outline-offset: -4px; }
+  .door:hover, .door:focus-visible { flex-grow: 1.22; }
+  .door svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; transition: transform .6s cubic-bezier(.2, .8, .2, 1); }
+  .door:hover svg, .door:focus-visible svg { transform: scale(1.04); }
+  .door::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(8, 9, 13, .88), rgba(8, 9, 13, .5) 42%, rgba(8, 9, 13, .08) 70%, rgba(8, 9, 13, .3)); z-index: 1; }
+  .door > :not(svg) { position: relative; z-index: 2; }
+  .hoops { background: #10343e; }
+  .chess { background: #1a1c25; border-top: 3px solid var(--night); }
+  .kind { margin: 0; font-weight: 700; font-size: clamp(14px, 3.6vw, 18px); letter-spacing: .2em; text-transform: uppercase; }
+  .hoops .kind { color: var(--orange); } .chess .kind { color: var(--gold); }
+  h2 { margin: 0; font-family: var(--show); font-weight: 400; text-transform: uppercase; line-height: .9; font-size: clamp(44px, 13vw, 104px); letter-spacing: .01em; }
+  .hoops h2 { text-shadow: 0 .05em 0 #0b1c22, 0 .075em 0 var(--orange); }
+  .chess h2 { text-shadow: 0 .05em 0 #0c0d12, 0 .075em 0 var(--gold); }
+  .door p { margin: 4px 0 0; max-width: 30em; font-weight: 600; font-size: clamp(16px, 4.2vw, 21px); line-height: 1.25; color: rgba(246, 239, 224, .82); }
+  .play { align-self: flex-start; margin-top: 12px; padding: 9px 18px 9px 20px; border-radius: 99px; background: var(--ink); color: #14161d; font-weight: 700; font-size: 19px; letter-spacing: .14em; text-transform: uppercase; transition: transform .15s; }
+  .door:hover .play, .door:focus-visible .play { transform: translateX(6px); }
+  .door:active .play { transform: scale(.96); }
+  .play::after { content: "\2192"; margin-left: 10px; }
+  header { position: fixed; top: max(14px, env(safe-area-inset-top)); left: max(22px, env(safe-area-inset-left)); z-index: 5; pointer-events: none; font-family: var(--show); font-size: 17px; letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 2px 10px rgba(0, 0, 0, .6); }
+  header span { color: var(--gold); }
+  footer { position: fixed; right: max(16px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); z-index: 5; pointer-events: none; font-weight: 600; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: rgba(246, 239, 224, .55); text-shadow: 0 1px 6px rgba(0, 0, 0, .7); }
+  @media (min-aspect-ratio: 1/1) {
+    main { flex-direction: row; }
+    .chess { border-top: 0; border-left: 3px solid var(--night); }
+    .door { padding-bottom: max(34px, env(safe-area-inset-bottom)); padding-left: max(34px, env(safe-area-inset-left)); }
+    h2 { font-size: clamp(44px, 7.4vw, 112px); }
+    .door p { font-size: clamp(16px, 1.7vw, 22px); } .kind { font-size: clamp(14px, 1.4vw, 19px); }
+  }
+  @media (max-height: 430px) { .door p { display: none; } h2 { font-size: clamp(34px, 7vw, 60px); } .play { margin-top: 6px; padding: 6px 14px 6px 16px; font-size: 16px; } }
+  @media (prefers-reduced-motion: reduce) { .door, .door svg, .play { transition: none; } }
+</style>
+</head>
+<body>
+<header>Meebits <span>Games</span></header>
+<footer>Made for fun</footer>
+<main>
+  <a class="door hoops" href="blocktop/" aria-label="Play Blocktop, 3 on 3 street ball">
+    <svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16505c"/><stop offset="1" stop-color="#0b2a33"/></linearGradient></defs>
+      <rect width="800" height="600" fill="url(#g1)"/>
+      <g fill="none" stroke="#f6efe0" stroke-width="6" opacity=".55" transform="translate(110 -90) rotate(-14 400 300)">
+        <rect x="-60" y="60" width="920" height="480"/>
+        <line x1="400" y1="60" x2="400" y2="540"/>
+        <circle cx="400" cy="300" r="74"/>
+        <path d="M-60 120 H70 A190 190 0 0 1 70 480 H-60"/>
+        <path d="M860 120 H730 A190 190 0 0 0 730 480 H860"/>
+        <rect x="-60" y="226" width="150" height="148"/>
+        <rect x="710" y="226" width="150" height="148"/>
+      </g>
+      <g transform="translate(110 -90) rotate(-14 400 300)"><circle cx="400" cy="300" r="62" fill="#ff5a36"/><rect x="372" y="282" width="20" height="34" fill="#14161d"/><rect x="408" y="282" width="20" height="34" fill="#14161d"/></g>
+    </svg>
+    <p class="kind">3 on 3 · full court</p>
+    <h2>Blocktop</h2>
+    <p>Street ball. Break ankles, fill the Heat Check meter, put it through the iron. Play the computer or open a room for friends.</p>
+    <span class="play">Play</span>
+  </a>
+  <a class="door chess" href="chess/" aria-label="Play Chess, Suits vs Skulls">
+    <svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <pattern id="sq" width="200" height="200" patternUnits="userSpaceOnUse"><rect width="200" height="200" fill="#c9cbc6"/><rect width="100" height="100" fill="#4f5869"/><rect x="100" y="100" width="100" height="100" fill="#4f5869"/></pattern>
+      </defs>
+      <rect width="800" height="600" fill="#1a1c25"/>
+      <g transform="translate(400 330) rotate(12) skewX(-18) scale(1 .62) translate(-600 -500)"><rect width="1200" height="1000" fill="url(#sq)"/></g>
+      <g transform="translate(300 205)"><ellipse rx="64" ry="40" fill="#f2b632"/><ellipse rx="52" ry="32" fill="#f3ecdc"/></g>
+      <g transform="translate(545 120)"><ellipse rx="56" ry="35" fill="#e5383b"/><ellipse rx="45" ry="28" fill="#15161b"/></g>
+    </svg>
+    <p class="kind">Suits vs Skulls</p>
+    <h2>Chess</h2>
+    <p>32 real Meebits. Every species takes a piece its own way. Play the computer or a friend on one screen.</p>
+    <span class="play">Play</span>
+  </a>
+</main>
+</body>
+</html>
